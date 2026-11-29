@@ -54,8 +54,8 @@ web client's RDP backend vendored under `client/vendor/` and the script that bui
 and carries the TypeScript client generated from `docs/openapi.json` in `client/shared/openapi.ts`. It is built
 on the bmo-ui release bmo-chat's `shared-versions.toml` pins, vendored under `client/vendor/`: `bun run bundle`
 builds the pages with bmo-ui's bundle build into `client/dist/`, standing in from `client/module/` what no
-console gives them, and the service answers it through bmo-chat's console face, a deployment building it in
-its release (`docs/api.md`, 「The console face」, 「The console plugin bundle」).
+console gives them, and the service answers it through bmo-chat's console face, the building machine building it
+and copying it into the release (`docs/api.md`, 「The console face」, 「The console plugin bundle」).
 
 The screen says a refusal by its code in the pack's words. The bundle's check is `bun run check` inside
 `client/`, which installs its locked packages, typechecks it, runs its tests and builds the module; the testbed

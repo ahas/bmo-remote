@@ -61,9 +61,17 @@ health = "~/.local/share/bmo-remote/deploy/bin/bmo-remote health"
 [deploy.console]
 reach = "bin/bmo-remote console-reach"
 
-# The console bundle's module, built in the release from its own sources before the release is put live, into
-# the folder the service's console face answers it from (docs/api.md, 「The console plugin bundle」).
-[[deploy.step]]
+# The console bundle's module, its locked packages laid and its folder built on the building machine, then copied
+# into the release, into the folder the service's console face answers it from (docs/api.md, 「The console plugin
+# bundle」).
+[[build.step]]
 id = "console-bundle"
-command = "cd client && bun run bundle"
-phase = "before-flip"
+dir = "client"
+command = "bun install --frozen-lockfile && bun run bundle && release=\"$(git rev-parse --show-toplevel)/../deploy-releases/$(git rev-parse HEAD | cut -c1-12)/client\" && mkdir -p \"$release\" && rm -rf \"$release/dist\" && cp -r dist \"$release/\""
+
+# The release a person's machine runs, packed as an artifact (bmo-testbed's docs/artifacts.md): the binary, the
+# built console, the desktop sidecar with its focus watcher, which needs no package beyond Bun's own, and the
+# settings, with Bun to run the sidecar.
+[artifact]
+keep = ["client/dist", "desktop-sidecar/src", "desktop-sidecar/remote", "desktop-sidecar/package.json", "settings.toml"]
+runtimes = ["bun"]

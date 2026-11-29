@@ -12,9 +12,10 @@ ConditionPathExists=%h/.local/share/bmo/data/env/remote.toml
 [Service]
 Type=simple
 WorkingDirectory=%h/.local/share/bmo-remote/deploy
-# The desktop sidecar the service starts beside itself is run by the account's bun, which a user unit's PATH
-# does not hold (docs/api.md, 「The desktop sidecar」).
-Environment=BMO_REMOTE_SIDECAR__BUN=%h/.bun/bin/bun
+# The desktop sidecar the service starts beside itself is run by the bun found on this PATH (docs/api.md, 「The
+# desktop sidecar」): the one the release carries where it carries one (an artifact's runtime/bun), else the
+# account's own, neither of which a user unit's PATH holds.
+Environment=PATH=%h/.local/share/bmo-remote/deploy/runtime/bun:%h/.bun/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
 ExecStart=%h/.local/share/bmo-remote/deploy/bin/bmo-remote serve
 Restart=always
 RestartSec=2

@@ -344,7 +344,7 @@ from the settings folder. An empty token lets no caller in by it.
   - What Nuxt gives a page by name is imported by the package's own path, and the module stands in itself
     what no console gives it, in `client/module/`: the open tabs are kept in the browser under the screen's
     key `remote`, put back when the screen stands.
-  - A deployment builds it in its release before the release is put live (`testbed.toml`), and the service
+  - The building machine builds it and copies it into the release (`testbed.toml`), and the service
     answers it through its console face (「The console face」). The bundle's check builds it too.
 - **The Nuxt project.** `client/` is also a Nuxt project on bmo-ui's layer, which `bun run typecheck`
   prepares and typechecks; nothing is packed from it.
