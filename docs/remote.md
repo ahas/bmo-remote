@@ -713,6 +713,11 @@ moment of connecting rather than as a failure to press past.
   on Escape, and the whole-window view is left by its own menu item or by the back gesture instead. A Korean
   keyboard hides the key behind key code 229 and reports it as `Process`, so the physical code is read
   first. The extra-keys row's ESC sends the same byte through the same input.
+- **The terminal's place keeps its size whatever the connection is doing.** The line that says what the
+  connection is doing is laid over the top of the place, never a line that pushes it down. A session is
+  therefore handed one size across a connect, a reconnect or a failure, as it is across the faces
+  arriving (「What it carries」), and a program in it is never asked to lay itself out again for a line
+  coming and going.
 - **The view in front takes the size.** A session watched from two places has one size, the one sent last, so a
   mouse arriving or moving over a terminal, a press on it and focus coming into it send its size again, even
   unchanged, at most once every 300 ms, and tmux lays the window out for the view a person stands before. A

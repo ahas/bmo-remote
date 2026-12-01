@@ -94,8 +94,9 @@ language pack, named here by key where a label matters.
   terminal, as a tap on the terminal does. It holds no on or off state; the keyboard goes down by the phone's
   own key, and the terminal then lets go of focus so the next press anywhere does not raise it again.
 - The terminal keeps its black Argonaut colours and its fonts in both screen modes.
-- What the connection is doing stands over the terminal in one thin line with a bottom border, the mark
-  turning while it connects; a lost connection is retried by itself, and a failure offers
+- What the connection is doing stands in one thin line with a bottom border, laid over the top of the
+  terminal so the terminal keeps the size its place has whatever the connection is doing. The mark turns
+  while it connects; a lost connection is retried by itself, and a failure offers
   `remote.action.reconnect`. The line's button is the component library's small button at its own size,
   and the line is as tall as leaves it room above and below, 40 pixels.
 - A session that ends by itself leaves the bar with its tab.

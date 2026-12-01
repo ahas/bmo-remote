@@ -3,21 +3,34 @@
        extra keys. The remote screen's tab and a window of its own both stand on it. The terminal is
        dark in either screen mode, so its controls take the dark colours too. -->
   <div class="dark flex min-h-0 flex-col bg-black text-white">
-    <div v-if="lastError" role="alert" class="flex h-10 shrink-0 items-center gap-2 border-b border-white/10 px-3 text-sm text-error">
-      <UIcon name="i-material-symbols-error-outline" class="size-4 shrink-0" />
-      <span class="min-w-0 flex-1 truncate">{{ lastError }}</span>
-      <UButton color="error" variant="ghost" size="sm" icon="i-material-symbols-refresh" :label="$t('remote.action.reconnect')" @click="reconnect()" />
-    </div>
-    <div v-else-if="statusLabel" role="status" class="flex h-10 shrink-0 items-center gap-2 border-b border-white/10 px-3 text-sm text-white/70">
-      <UIcon
-        :name="status === 'closed' ? 'i-material-symbols-stop-circle-outline' : 'i-material-symbols-progress-activity'"
-        class="size-4 shrink-0"
-        :class="status === 'closed' ? '' : 'animate-spin motion-reduce:animate-none'"
-      />
-      <span class="min-w-0 truncate">{{ statusLabel }}</span>
-    </div>
+    <div class="relative flex min-h-0 flex-1 flex-col">
+      <RemoteTerminal ref="terminal" :id="props.id" :active="props.active" class="flex-1" />
 
-    <RemoteTerminal ref="terminal" :id="props.id" :active="props.active" class="flex-1" />
+      <!-- What the connection is doing is laid over the terminal's top edge, so the terminal keeps the
+           size its place has whatever the connection is doing (docs/remote.md, 「Rules the interface
+           keeps」). -->
+      <div
+        v-if="lastError"
+        role="alert"
+        class="absolute inset-x-0 top-0 z-10 flex h-10 items-center gap-2 border-b border-white/10 bg-black/85 px-3 text-sm text-error"
+      >
+        <UIcon name="i-material-symbols-error-outline" class="size-4 shrink-0" />
+        <span class="min-w-0 flex-1 truncate">{{ lastError }}</span>
+        <UButton color="error" variant="ghost" size="sm" icon="i-material-symbols-refresh" :label="$t('remote.action.reconnect')" @click="reconnect()" />
+      </div>
+      <div
+        v-else-if="statusLabel"
+        role="status"
+        class="absolute inset-x-0 top-0 z-10 flex h-10 items-center gap-2 border-b border-white/10 bg-black/85 px-3 text-sm text-white/70"
+      >
+        <UIcon
+          :name="status === 'closed' ? 'i-material-symbols-stop-circle-outline' : 'i-material-symbols-progress-activity'"
+          class="size-4 shrink-0"
+          :class="status === 'closed' ? '' : 'animate-spin motion-reduce:animate-none'"
+        />
+        <span class="min-w-0 truncate">{{ statusLabel }}</span>
+      </div>
+    </div>
 
     <RemoteExtraKeys v-if="showExtraKeys" :armed-modifiers="armedModifiers" @press="sendKey" @modifier="armModifier" />
   </div>
