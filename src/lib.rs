@@ -55,7 +55,8 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
     .await
     .map_err(|why| format!("{listen} could not be listened on: {why}"))?;
 
-  axum::serve(listener, router)
+  // Both roads answer this router: the address configured, and the machine's socket beside its port.
+  bmo_app_transport::serving(listener, router)
     .with_graceful_shutdown(stopped())
     .await
     .map_err(|why: io::Error| why.to_string())

@@ -20,6 +20,9 @@ test = false
 
 [dependencies]
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
+# The road between units of one machine: the socket beside its own port, and the socket beside each
+# unit it calls.
+bmo-app-transport = { path = "../../base/app-sdk/crates/transport", features = ["serve"] }
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console plugin contract.
 bmo-console-face = { path = "../../base/chat/console-face" }
 # A new pointer shape's pixels, in base64 for the page.
