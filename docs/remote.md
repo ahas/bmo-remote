@@ -476,6 +476,12 @@ rather than by this service.
 - **It draws only through the RDP graphics pipeline**, and closes at the capability exchange a connection
   that offers none. The screen's build of the client offers it (「How it is reached」), so the server runs as
   it is installed, with no debugging switch.
+- **Installing the desktop is a change to the machine, not only to the service.** Bringing a GNOME session onto
+  a server pulls in NetworkManager, which can take the netplan configuration's static address away from the
+  interface mid-install and leave it a link-local one, so the machine stops answering over the network until
+  `netplan apply` is run from a console that is still reachable; afterwards NetworkManager holds the same
+  address. Keep console access open through the install, and check the address again before believing the
+  machine is down.
 - **It encodes H.264 only with an NVIDIA card, through NVENC.** Each of its daemons looks for a CUDA device
   when it starts, and one that finds none draws with its other codecs whatever the client offers. The login
   screen's daemon finds none; the daemon of the account's session usually does. Its journal names the
