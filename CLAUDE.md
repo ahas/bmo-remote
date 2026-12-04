@@ -16,12 +16,8 @@ structure (archive document #301, 「원칙」).
 
 ## The documents come first
 
-- `docs/` is the canonical statement of what the service does; the code is one realisation of it. Before
-  changing code, read the document covering that area: `docs/remote.md` for the terminal sessions and the
-  desktop relay, `docs/screen.md` for the console's remote screen, `docs/api.md` for the routes, the sockets,
-  the command, the store, the settings, the console face and the console plugin bundle.
-- A change that would make a document wrong or incomplete repairs the document first, stating what is true
-  now, and the code is written to match.
+- **A document is optional.** Where one is written, it states concise structural facts and goals only, as
+  "feature A works through B"; an existing one that says far more may be cut down to that.
 - A document states what is true now: no change history, no rationale told through an earlier design, no
   pasted source, signature or config fragment, and no file-and-line pins.
 
