@@ -6,3 +6,4 @@ mod import;
 mod pastes;
 mod road;
 mod scratch;
+mod sidecar;

@@ -27,6 +27,10 @@ use crate::settings::Settings;
 /// handed to the sidecar, which is given only what it reads.
 const SERVICE_ENVIRONMENT: &str = "BMO_REMOTE_";
 
+/// What the sidecar's bearer begins with, the form the platform writes a credential it mints in, so the shared
+/// secret shapes find it by its prefix alone.
+pub const TOKEN_PREFIX: &str = "sk-bmo-";
+
 /// How long the sidecar stands ended before it is started again.
 const RESTART: Duration = Duration::from_secs(2);
 /// What the browser's socket is closed with where the sidecar cannot be reached or ends without a close.
@@ -47,7 +51,7 @@ impl Sidecar {
   /// Starts the sidecar the settings name, told the account's name, and starts it again whenever it ends, for
   /// as long as the service runs; it is killed with the task that holds it.
   pub fn start(settings: &Settings, account: &Account) -> Self {
-    let token = rand::random::<[u8; 32]>().iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+    let token = fresh_token();
     let sidecar = Self {
       address: settings.sidecar.listen,
       token: token.clone(),
@@ -72,6 +76,13 @@ impl Sidecar {
       Err(why) => Err(why.to_string()),
     }
   }
+}
+
+/// A new bearer for the sidecar: the prefix and 32 random bytes in hex.
+pub fn fresh_token() -> String {
+  let random = rand::random::<[u8; 32]>().iter().map(|byte| format!("{byte:02x}")).collect::<String>();
+
+  format!("{TOKEN_PREFIX}{random}")
 }
 
 /// The sidecar's process, as the settings name it, with what it reads in its environment.

@@ -22,6 +22,11 @@ follows the version rule (「Versions」).
     carrying the console's credential is held to the manifest's role as bmo-ui's console plugin contract
     states it (bmo-ui's `docs/console-bundles.md`, 「Roles and the owner key」), through the console face's
     guard; one carrying the service's own token is the command's and is held to nothing more.
+  - **Both are installer tokens,** `remote.service` and `remote.console`, minted as `sk-bmo-` and 64 random
+    hex digits; a token minted before in the bare form keeps working, since each is compared whole. Each is
+    made anew in that form with `bmo install --rotate remote.service` and `bmo install --rotate
+    remote.console`, which carries the new value into the settings and the console's environment that hold
+    it and restarts the service.
 - **Bodies are JSON, both ways, with field names in camelCase.** Times are epoch milliseconds, and an
   identifier is a signed 64-bit integer where the service names one; a terminal session's id is the string
   the service makes.
@@ -178,7 +183,7 @@ calls it.
 |---|---|
 | `BMO_REMOTE_SIDECAR_HOST` | the loopback address it listens on, the host of `sidecar.listen` |
 | `BMO_REMOTE_SIDECAR_PORT` | the port it listens on, the port of `sidecar.listen` |
-| `BMO_REMOTE_SIDECAR_TOKEN` | the bearer it takes, made afresh each time the service starts it |
+| `BMO_REMOTE_SIDECAR_TOKEN` | the bearer it takes, `sk-bmo-` and 64 random hex digits, made afresh each time the service starts, so a restart of the service (`systemctl --user restart bmo-remote.service`) is its rotation |
 | `BMO_REMOTE_DESKTOP_HOST` | `desktop.host` |
 | `BMO_REMOTE_DESKTOP_PORT` | `desktop.port`, dialled where the store holds no port |
 | `BMO_REMOTE_DESKTOP_PASSWORD` | `desktop.password`, set only where one is kept |
