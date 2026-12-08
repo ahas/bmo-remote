@@ -80,7 +80,7 @@ pub fn attach(socket: &str, id: &str, cols: f64, rows: f64) -> Result<Attach, At
   command.args(["-u", "-L", socket, "attach-session", "-t", &format!("={id}")]);
   command.env_clear();
 
-  for (key, value) in client_environment() {
+  for (key, value) in client_environment().map_err(|why| AttachError(why.to_string()))? {
     command.env(key, value);
   }
 

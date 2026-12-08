@@ -42,6 +42,10 @@ pub async fn ask(settings: &Settings) -> Result<(), String> {
   if asked.ready {
     Ok(())
   } else {
-    Err(asked.reason.unwrap_or_else(|| "the service is not ready".to_owned()))
+    Err(
+      asked
+        .reason
+        .unwrap_or_else(|| "the service is not ready and named no reason".to_owned()),
+    )
   }
 }

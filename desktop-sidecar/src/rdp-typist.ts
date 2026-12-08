@@ -176,7 +176,10 @@ export function createDesktopTypist(deps: TypistDeps) {
 
   return {
     type(message: KeysMessage): Promise<void> {
-      queue = queue.then(() => (stopped ? undefined : run(message))).catch(async () => undefined);
+      // A message that could not be typed is written down, and the next one is typed after it all the same.
+      queue = queue
+        .then(() => (stopped ? undefined : run(message)))
+        .catch((error: unknown) => console.error("remote desktop: a message was not typed:", error));
 
       return queue;
     },

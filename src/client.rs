@@ -79,7 +79,7 @@ impl RemoteClient {
       return Ok(response);
     }
 
-    let body = response.text().await.unwrap_or_default();
+    let body = response.text().await.map_err(|why| ClientFailure::Unread(why.to_string()))?;
 
     Err(ClientFailure::Answered {
       status: status.as_u16(),

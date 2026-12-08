@@ -97,26 +97,46 @@ export function stateOf(answer: string | null): InputMethodState {
   return code === "2" ? "on" : code === "1" ? "off" : "none";
 }
 
+// A configuration file's text; null where it does not stand, which fcitx5 reads as its own defaults. Any
+// other failure to read it is thrown.
 function readText(path: string): string | null {
   try {
     return readFileSync(path, "utf8");
-  } catch {
-    return null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "ENOENT") return null;
+
+    throw new Error(`${path} could not be read: ${String(error)}`);
   }
 }
 
-// The account's session bus, where its desktop session's services answer.
-export function sessionBus(): string {
-  const runtime = process.env.XDG_RUNTIME_DIR ?? `/run/user/${process.getuid?.() ?? 0}`;
+// A variable of the environment, where it is set and not empty.
+function setVariable(name: string): string | null {
+  const value = process.env[name];
 
-  return process.env.DBUS_SESSION_BUS_ADDRESS ?? `unix:path=${runtime}/bus`;
+  return value === undefined || value === "" ? null : value;
 }
 
-// Asks fcitx5 over the session bus and waits for its answer; null where it could not be asked.
-async function askFcitx(): Promise<string | null> {
+// The account's session bus, where its desktop session's services answer: the address
+// DBUS_SESSION_BUS_ADDRESS names, else the platform's own place for it, $XDG_RUNTIME_DIR/bus (the D-Bus
+// specification leaves an unset address to the platform, and the user's bus listens there). Neither set is
+// no bus to ask, and is thrown.
+export function sessionBus(): string {
+  const address = setVariable("DBUS_SESSION_BUS_ADDRESS");
+
+  if (address !== null) return address;
+
+  const runtime = setVariable("XDG_RUNTIME_DIR");
+
+  if (runtime === null) throw new Error("neither DBUS_SESSION_BUS_ADDRESS nor XDG_RUNTIME_DIR is set: the session bus is not known");
+
+  return `unix:path=${runtime}/bus`;
+}
+
+// Asks fcitx5 over the session bus at `bus` and waits for its answer; null where it could not be asked.
+async function askFcitx(bus: string): Promise<string | null> {
   try {
     const child = Bun.spawn(["fcitx5-remote"], {
-      env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: sessionBus() },
+      env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: bus },
       stdin: "ignore",
       stdout: "pipe",
       stderr: "ignore"
@@ -129,11 +149,17 @@ async function askFcitx(): Promise<string | null> {
   }
 }
 
+// fcitx5's configuration folder, under XDG_CONFIG_HOME, or the XDG Base Directory specification's default for
+// it, $HOME/.config, where it is unset or empty.
+function configRoot(): string {
+  return join(setVariable("XDG_CONFIG_HOME") ?? join(homedir(), ".config"), "fcitx5");
+}
+
 export async function readInputMethod(): Promise<InputMethod> {
-  const root = join(process.env.XDG_CONFIG_HOME ?? join(homedir(), ".config"), "fcitx5");
+  const root = configRoot();
   const trigger = triggerOf(readText(join(root, "config")));
 
   if (trigger === null || !readsDubeolsik(readText(join(root, "conf", "hangul.conf")))) return { state: "none", trigger };
 
-  return { state: stateOf(await askFcitx()), trigger };
+  return { state: stateOf(await askFcitx(sessionBus())), trigger };
 }

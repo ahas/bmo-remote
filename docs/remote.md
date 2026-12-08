@@ -28,6 +28,11 @@
 - **What a session runs:** the account's login shell, read from the machine's passwd database rather than
   from the environment and set as the server's default shell, which tmux starts as a login shell. A shell
   that is not an absolute path is replaced by `/bin/sh`. A session starts in the account's home directory.
+- **What a tmux client is handed** is never the service's own environment: `PATH`, or the system's default
+  search path `/bin:/usr/bin` (POSIX `confstr(_CS_PATH)` as glibc defines it) where it is unset; `LANG`,
+  which names a UTF-8 locale; `HOME`, where a session starts; and `USER`, `LOGNAME`, `XDG_RUNTIME_DIR` and
+  `TMUX_TMPDIR` where they are set. A `LANG` that names no UTF-8 locale, or no `HOME`, stops the service at
+  start, naming the variable.
 
 ### The server outlives the service
 
@@ -343,6 +348,12 @@
   - **Before each message the relay asks fcitx5 what state it is in**, on the account's session bus. Where
     no input context has focus, or fcitx5 cannot be asked, or its Hangul engine is set to a layout other
     than 두벌식, the whole message goes as Unicode events and its Hangul is dropped.
+  - **fcitx5's configuration is read** under `XDG_CONFIG_HOME`, or `$HOME/.config` where it is unset or
+    empty, the XDG Base Directory specification's default. A file that does not stand is fcitx5's own
+    defaults: no trigger keys named are Ctrl with Space, and a Hangul engine naming no layout reads 두벌식,
+    fcitx5-hangul's default. The session bus is the one `DBUS_SESSION_BUS_ADDRESS` names, or
+    `$XDG_RUNTIME_DIR/bus`, where the platform's user bus listens. A file that stands but cannot be read, or
+    neither variable set, leaves the message untyped and is written to the log.
   - **The mode is changed by fcitx5's own trigger key**, the first of the trigger keys its configuration
     names that the relay can type — right Alt, or Ctrl with Space — typed in the same stream as the text,
     so the change lands in order with the keys around it. The Hangul key is not one: gnome-remote-desktop

@@ -33,12 +33,14 @@ pub const VERSION: &str = match option_env!("BMO_VERSION") {
   None => env!("CARGO_PKG_VERSION"),
 };
 
-/// Opens the store, reads the account, stands the console face and starts the desktop sidecar, then answers the
-/// routes on the settings' address until the process is told to stop. A console face that cannot stand leaves
-/// the console's credential taken nowhere and every other route answered to the service's own token.
+/// Opens the store, reads the account, checks the environment a terminal client is handed, stands the console
+/// face and starts the desktop sidecar, then answers the routes on the settings' address until the process is
+/// told to stop. A console face that cannot stand leaves the console's credential taken nowhere and every other
+/// route answered to the service's own token.
 pub async fn serve(settings: Settings) -> Result<(), String> {
   let store = Store::open(&settings.store.path).await.map_err(|why| why.to_string())?;
   let account = Account::current()?;
+  terminal::tmux::client_environment().map_err(|why| why.to_string())?;
   let listen = settings.server.listen;
   let face = match console::face(&settings.console.folder, &settings.console.token) {
     Ok(face) => Some(face),

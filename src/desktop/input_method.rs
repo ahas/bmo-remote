@@ -141,64 +141,83 @@ pub fn state_of(answer: Option<i32>) -> InputMethodState {
   }
 }
 
-/// The account's session bus, where its desktop session's services answer.
-pub fn session_bus() -> String {
-  if let Ok(address) = std::env::var("DBUS_SESSION_BUS_ADDRESS") {
-    return address;
+/// The account's session bus, where its desktop session's services answer: the address
+/// `DBUS_SESSION_BUS_ADDRESS` names, else the platform's own place for it, `$XDG_RUNTIME_DIR/bus` (the D-Bus
+/// specification leaves an unset address to the platform, and the user's bus listens there). Neither set is
+/// no bus to ask.
+pub fn session_bus() -> Result<String, String> {
+  if let Some(address) = set_variable("DBUS_SESSION_BUS_ADDRESS") {
+    return Ok(address);
   }
 
-  let runtime = std::env::var("XDG_RUNTIME_DIR")
-    .unwrap_or_else(|_| format!("/run/user/{}", nix::unistd::getuid().as_raw()));
-
-  format!("unix:path={runtime}/bus")
+  set_variable("XDG_RUNTIME_DIR")
+    .map(|runtime| format!("unix:path={runtime}/bus"))
+    .ok_or_else(|| {
+      "neither DBUS_SESSION_BUS_ADDRESS nor XDG_RUNTIME_DIR is set: the session bus is not known".to_owned()
+    })
 }
 
-/// A connection to the account's session bus.
-pub async fn session_connection() -> zbus::Result<zbus::Connection> {
-  zbus::connection::Builder::address(session_bus().as_str())?.build().await
+fn set_variable(name: &str) -> Option<String> {
+  std::env::var(name).ok().filter(|value| !value.is_empty())
 }
 
-async fn ask_fcitx_state() -> zbus::Result<i32> {
-  let connection = session_connection().await?;
+/// A connection to the session bus at `address`.
+pub async fn session_connection(address: &str) -> zbus::Result<zbus::Connection> {
+  zbus::connection::Builder::address(address)?.build().await
+}
+
+async fn ask_fcitx_state(bus: &str) -> zbus::Result<i32> {
+  let connection = session_connection(bus).await?;
   let controller = zbus::Proxy::new(&connection, FCITX_SERVICE, FCITX_PATH, FCITX_CONTROLLER).await?;
 
   controller.call("State", &()).await
 }
 
-// Asks fcitx5 over the session bus and waits for its answer; none where it could not be asked.
-async fn ask_fcitx() -> Option<i32> {
-  ask_fcitx_state().await.ok()
+// Asks fcitx5 over the session bus at `bus` and waits for its answer; none where it could not be asked.
+async fn ask_fcitx(bus: &str) -> Option<i32> {
+  ask_fcitx_state(bus).await.ok()
 }
 
-fn read_text(path: PathBuf) -> Option<String> {
-  std::fs::read_to_string(path).ok()
+// A configuration file's text; none where it does not stand, which fcitx5 reads as its own defaults.
+fn read_text(path: PathBuf) -> Result<Option<String>, String> {
+  match std::fs::read_to_string(&path) {
+    Ok(text) => Ok(Some(text)),
+    Err(why) if why.kind() == std::io::ErrorKind::NotFound => Ok(None),
+    Err(why) => Err(format!("{} could not be read: {why}", path.display())),
+  }
 }
 
-// fcitx5's configuration folder.
-fn config_root() -> PathBuf {
-  let config = std::env::var_os("XDG_CONFIG_HOME")
-    .map(PathBuf::from)
-    .unwrap_or_else(|| std::env::home_dir().unwrap_or_default().join(".config"));
+// fcitx5's configuration folder, under `XDG_CONFIG_HOME`, or the XDG Base Directory specification's default
+// for it, `$HOME/.config`, where it is unset or empty.
+fn config_root() -> Result<PathBuf, String> {
+  let config = match std::env::var_os("XDG_CONFIG_HOME").filter(|named| !named.is_empty()) {
+    Some(named) => PathBuf::from(named),
+    None => std::env::home_dir()
+      .ok_or("XDG_CONFIG_HOME is not set and the account's home directory is not known")?
+      .join(".config"),
+  };
 
-  config.join("fcitx5")
+  Ok(config.join("fcitx5"))
 }
 
 /// The input method as it stands now: its trigger from its configuration, and its state from fcitx5 where
 /// the trigger can be pressed and the engine reads the 2-set layout.
-pub async fn read_input_method() -> InputMethod {
-  let root = config_root();
-  let trigger = trigger_of(read_text(root.join("config")).as_deref());
-  let layout = read_text(root.join("conf").join("hangul.conf"));
+pub async fn read_input_method() -> Result<InputMethod, String> {
+  let root = config_root()?;
+  let trigger = trigger_of(read_text(root.join("config"))?.as_deref());
+  let layout = read_text(root.join("conf").join("hangul.conf"))?;
 
   if trigger.is_none() || !reads_dubeolsik(layout.as_deref()) {
-    return InputMethod {
+    return Ok(InputMethod {
       state: InputMethodState::None,
       trigger,
-    };
+    });
   }
 
-  InputMethod {
-    state: state_of(ask_fcitx().await),
+  let bus = session_bus()?;
+
+  Ok(InputMethod {
+    state: state_of(ask_fcitx(&bus).await),
     trigger,
-  }
+  })
 }

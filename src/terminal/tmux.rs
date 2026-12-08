@@ -21,10 +21,12 @@ const START_POLL: Duration = Duration::from_millis(50);
 const FIELD: char = '\t';
 const LIST_FORMAT: &str = "#{session_name}\t#{@title}\t#{session_created}";
 
-// The variables of the service's own environment a tmux client is handed, beside `PATH` and `LANG`.
-const HANDED_ON: [&str; 5] = ["HOME", "USER", "LOGNAME", "XDG_RUNTIME_DIR", "TMUX_TMPDIR"];
-const FALLBACK_PATH: &str = "/usr/bin:/bin";
-const FALLBACK_LOCALE: &str = "C.UTF-8";
+// The variables of the service's own environment a tmux client is handed where they are set, beside `PATH`,
+// `LANG` and `HOME`.
+const HANDED_ON: [&str; 4] = ["USER", "LOGNAME", "XDG_RUNTIME_DIR", "TMUX_TMPDIR"];
+// The search path where `PATH` is unset: the system's own default, POSIX `confstr(_CS_PATH)`, which glibc
+// defines as `/bin:/usr/bin`.
+const SYSTEM_PATH: &str = "/bin:/usr/bin";
 
 /// One terminal session, as tmux holds it (`docs/api.md`, 「Terminal sessions」).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,18 +72,23 @@ pub fn tidy_title(title: &str) -> String {
 }
 
 /// What a tmux client of the service's is started with. The service's own environment carries its secrets
-/// and is never handed on; a client needs only where things are and that the text is UTF-8.
-pub fn client_environment() -> Vec<(String, String)> {
-  let lang = std::env::var("LANG")
-    .ok()
-    .filter(|lang| {
-      let lower = lang.to_ascii_lowercase();
-      lower.contains("utf-8") || lower.contains("utf8")
-    })
-    .unwrap_or_else(|| FALLBACK_LOCALE.to_owned());
+/// and is never handed on; a client needs only where things are and that the text is UTF-8, so a `LANG` that
+/// is unset or names no UTF-8 locale, or an unset `HOME`, refuses the client.
+pub fn client_environment() -> Result<Vec<(String, String)>, TmuxError> {
+  let lang = std::env::var("LANG").unwrap_or_default();
+  let lower = lang.to_ascii_lowercase();
+
+  if !(lower.contains("utf-8") || lower.contains("utf8")) {
+    return Err(TmuxError(format!(
+      "LANG names no UTF-8 locale ({}): a terminal session's text is UTF-8",
+      if lang.is_empty() { "it is not set" } else { lang.as_str() }
+    )));
+  }
+
   let mut environment = vec![
-    ("PATH".to_owned(), std::env::var("PATH").unwrap_or_else(|_| FALLBACK_PATH.to_owned())),
+    ("PATH".to_owned(), std::env::var("PATH").unwrap_or_else(|_| SYSTEM_PATH.to_owned())),
     ("LANG".to_owned(), lang),
+    ("HOME".to_owned(), home()?),
   ];
 
   environment.extend(HANDED_ON.iter().filter_map(|key| {
@@ -90,7 +97,14 @@ pub fn client_environment() -> Vec<(String, String)> {
       .filter(|value| !value.is_empty())
       .map(|value| ((*key).to_owned(), value))
   }));
-  environment
+  Ok(environment)
+}
+
+/// The account's home directory, as `HOME` names it: where a session starts.
+fn home() -> Result<String, TmuxError> {
+  std::env::var("HOME").ok().filter(|home| !home.is_empty()).ok_or_else(|| {
+    TmuxError("HOME is not set: a terminal session starts in the account's home directory".to_owned())
+  })
 }
 
 /// What one tmux call ended with.
@@ -136,7 +150,7 @@ impl Tmux {
       .arg(&self.socket)
       .args(args)
       .env_clear()
-      .envs(client_environment())
+      .envs(client_environment()?)
       .stdin(Stdio::null())
       .stdout(Stdio::piped())
       .stderr(Stdio::piped())
@@ -284,7 +298,7 @@ impl Tmux {
       return Err(TmuxError(format!("tmux list-sessions failed: {}", ran.stderr.trim())));
     }
 
-    Ok(parse_sessions(&ran.stdout))
+    parse_sessions(&ran.stdout)
   }
 
   /// The session `id` names, where it stands.
@@ -304,7 +318,7 @@ impl Tmux {
       "t-{}",
       rand::random::<[u8; 6]>().iter().map(|byte| format!("{byte:02x}")).collect::<String>()
     );
-    let home = std::env::var("HOME").unwrap_or_else(|_| "/".to_owned());
+    let home = home()?;
 
     self
       .must(&["new-session", "-d", "-s", &id, "-c", &home, "-x", "80", "-y", "24"])
@@ -353,23 +367,27 @@ impl Tmux {
 }
 
 /// The sessions tmux listed in [`LIST_FORMAT`], those with a session id of the service's alone, in the
-/// order they began.
-pub fn parse_sessions(stdout: &str) -> Vec<RemoteTerminal> {
-  let mut sessions: Vec<RemoteTerminal> = stdout
-    .lines()
-    .filter(|line| !line.is_empty())
-    .filter_map(|line| {
-      let mut fields = line.split(FIELD);
-      let id = fields.next().filter(|id| is_terminal_id(id))?;
+/// order they began. A session of the service's listed without its title field or its creation time is a
+/// line tmux did not write in that format, and refuses the list.
+pub fn parse_sessions(stdout: &str) -> Result<Vec<RemoteTerminal>, TmuxError> {
+  let mut sessions = Vec::new();
 
-      Some(RemoteTerminal {
-        id: id.to_owned(),
-        title: fields.next().unwrap_or_default().to_owned(),
-        created_at: fields.next().and_then(|created| created.parse::<i64>().ok()).unwrap_or(0) * 1000,
-      })
-    })
-    .collect();
+  for line in stdout.lines().filter(|line| !line.is_empty()) {
+    let mut fields = line.split(FIELD);
+    let Some(id) = fields.next().filter(|id| is_terminal_id(id)) else {
+      continue;
+    };
+    let unread = || TmuxError(format!("tmux listed session {id} in a shape not asked for: {line:?}"));
+    let title = fields.next().ok_or_else(unread)?;
+    let created_at = fields.next().and_then(|created| created.parse::<i64>().ok()).ok_or_else(unread)?;
+
+    sessions.push(RemoteTerminal {
+      id: id.to_owned(),
+      title: title.to_owned(),
+      created_at: created_at * 1000,
+    });
+  }
 
   sessions.sort_by(|one, other| one.created_at.cmp(&other.created_at).then_with(|| one.id.cmp(&other.id)));
-  sessions
+  Ok(sessions)
 }

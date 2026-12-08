@@ -308,7 +308,8 @@ It calls no other unit.
 The settings are read at start in layers, each overriding the one before: the defaults, which are the
 repository's own `settings.toml` built into the binary; then `settings.toml` and `settings.local.toml` where
 they stand in the settings folder, the one `BMO_REMOTE_SETTINGS` names, else the folder above the one holding
-the binary (a deployment's root); then `BMO_REMOTE_<TABLE>__<KEY>` in the environment. A relative path is read
+the binary (a deployment's root), and where neither gives a folder the service does not start; then
+`BMO_REMOTE_<TABLE>__<KEY>` in the environment. A relative path is read
 from the settings folder. An empty token lets no caller in by it.
 
 | Table | Key | What it is | Default |

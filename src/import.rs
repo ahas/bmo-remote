@@ -136,14 +136,29 @@ pub fn read_manifest(dir: &Path) -> Result<Manifest, String> {
     let key: Vec<String> = table
       .get("key")
       .and_then(Value::as_array)
-      .map(|keys| keys.iter().filter_map(Value::as_str).map(str::to_owned).collect())
-      .unwrap_or_default();
+      .ok_or("a manifest table names no key")?
+      .iter()
+      .map(|one| {
+        one
+          .as_str()
+          .map(str::to_owned)
+          .ok_or("a manifest table's key holds a value that is no name")
+      })
+      .collect::<Result<_, _>>()?;
     tables.insert(source, TableEntry { file, count, key });
   }
 
   Ok(Manifest {
-    snapshot: document.get("snapshot").and_then(Value::as_str).unwrap_or_default().to_owned(),
-    read_at: document.get("readAt").and_then(Value::as_str).unwrap_or_default().to_owned(),
+    snapshot: document
+      .get("snapshot")
+      .and_then(Value::as_str)
+      .ok_or("the manifest names no snapshot")?
+      .to_owned(),
+    read_at: document
+      .get("readAt")
+      .and_then(Value::as_str)
+      .ok_or("the manifest names no readAt")?
+      .to_owned(),
     tables,
   })
 }
@@ -194,6 +209,7 @@ pub async fn refused_if_holding(pool: &SqlitePool) -> Result<(), String> {
 /// wrote. A dry run rolls the transaction back and reports what would have been written.
 pub async fn run(database: &Path, export: &Path, dry_run: bool) -> Result<Report, String> {
   let manifest = read_manifest(export)?;
+  let exported = manifest.tables.get("settings").ok_or("the manifest has no table settings")?.count;
   let old = rows(export, &manifest)?;
   let kept: Vec<Kept> = old.iter().filter_map(kept).collect();
 
@@ -245,7 +261,7 @@ pub async fn run(database: &Path, export: &Path, dry_run: bool) -> Result<Report
 
   let tables = vec![Moved {
     source: "settings".to_owned(),
-    exported: manifest.tables.get("settings").map(|entry| entry.count).unwrap_or(0),
+    exported,
     written: kept.len() as u64,
   }];
 
@@ -278,14 +294,15 @@ async fn compare(pool: &SqlitePool, manifest: &Manifest, kept: &[Kept]) -> Sampl
 
   for row in kept {
     checked += 1;
-    let held: Option<String> = sqlx::query_scalar("SELECT value FROM kept_values WHERE key = ?1")
-      .bind(&row.key)
-      .fetch_optional(pool)
-      .await
-      .ok()
-      .flatten();
-    if held.as_deref() != Some(row.value.as_str()) {
-      failures.push(format!("settings: {} was written {held:?} but is {}", row.key, row.value));
+    let held: Result<Option<String>, _> =
+      sqlx::query_scalar("SELECT value FROM kept_values WHERE key = ?1")
+        .bind(&row.key)
+        .fetch_optional(pool)
+        .await;
+    match held {
+      Ok(held) if held.as_deref() == Some(row.value.as_str()) => {}
+      Ok(held) => failures.push(format!("settings: {} was written {held:?} but is {}", row.key, row.value)),
+      Err(error) => failures.push(format!("settings: {} could not be read back: {error}", row.key)),
     }
   }
 
