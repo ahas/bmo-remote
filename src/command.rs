@@ -52,7 +52,7 @@ async fn tell(store: &Store, usual: u16) -> Result<String, String> {
     Some(kept) => match port_of(&kept) {
       Some(port) => format!("remote-desktop: the desktop is dialled on port {port}."),
       None => {
-        format!("remote-desktop: the stored value '{kept}' is not a port, so port {usual} is dialled.")
+        format!("remote-desktop: the stored value '{kept}' is not a port, so the relay refuses to dial.")
       }
     },
   })

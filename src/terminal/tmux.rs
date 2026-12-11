@@ -75,7 +75,14 @@ pub fn tidy_title(title: &str) -> String {
 /// and is never handed on; a client needs only where things are and that the text is UTF-8, so a `LANG` that
 /// is unset or names no UTF-8 locale, or an unset `HOME`, refuses the client.
 pub fn client_environment() -> Result<Vec<(String, String)>, TmuxError> {
-  let lang = std::env::var("LANG").unwrap_or_default();
+  client_environment_of(|name| std::env::var(name).ok())
+}
+
+/// The environment a tmux client is started with, as `lookup` answers each variable.
+pub fn client_environment_of(
+  lookup: impl Fn(&str) -> Option<String>,
+) -> Result<Vec<(String, String)>, TmuxError> {
+  let lang = lookup("LANG").unwrap_or_default();
   let lower = lang.to_ascii_lowercase();
 
   if !(lower.contains("utf-8") || lower.contains("utf8")) {
@@ -86,23 +93,20 @@ pub fn client_environment() -> Result<Vec<(String, String)>, TmuxError> {
   }
 
   let mut environment = vec![
-    ("PATH".to_owned(), std::env::var("PATH").unwrap_or_else(|_| SYSTEM_PATH.to_owned())),
+    ("PATH".to_owned(), lookup("PATH").unwrap_or_else(|| SYSTEM_PATH.to_owned())),
     ("LANG".to_owned(), lang),
-    ("HOME".to_owned(), home()?),
+    ("HOME".to_owned(), home(&lookup)?),
   ];
 
   environment.extend(HANDED_ON.iter().filter_map(|key| {
-    std::env::var(key)
-      .ok()
-      .filter(|value| !value.is_empty())
-      .map(|value| ((*key).to_owned(), value))
+    lookup(key).filter(|value| !value.is_empty()).map(|value| ((*key).to_owned(), value))
   }));
   Ok(environment)
 }
 
 /// The account's home directory, as `HOME` names it: where a session starts.
-fn home() -> Result<String, TmuxError> {
-  std::env::var("HOME").ok().filter(|home| !home.is_empty()).ok_or_else(|| {
+fn home(lookup: &impl Fn(&str) -> Option<String>) -> Result<String, TmuxError> {
+  lookup("HOME").filter(|home| !home.is_empty()).ok_or_else(|| {
     TmuxError("HOME is not set: a terminal session starts in the account's home directory".to_owned())
   })
 }
@@ -318,7 +322,7 @@ impl Tmux {
       "t-{}",
       rand::random::<[u8; 6]>().iter().map(|byte| format!("{byte:02x}")).collect::<String>()
     );
-    let home = home()?;
+    let home = home(&|name| std::env::var(name).ok())?;
 
     self
       .must(&["new-session", "-d", "-s", &id, "-c", &home, "-x", "80", "-y", "24"])

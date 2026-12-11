@@ -387,9 +387,9 @@ pub fn openapi() -> Value {
 }
 
 /// The document as the repository keeps it: two-space indented JSON with a closing newline.
-pub fn openapi_json() -> String {
-  let mut text = serde_json::to_string_pretty(&openapi()).unwrap_or_default();
+pub fn openapi_json() -> Result<String, serde_json::Error> {
+  let mut text = serde_json::to_string_pretty(&openapi())?;
 
   text.push('\n');
-  text
+  Ok(text)
 }

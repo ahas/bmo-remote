@@ -74,8 +74,16 @@ async fn main() -> ExitCode {
       return ExitCode::SUCCESS;
     }
     Word::Openapi => {
-      print!("{}", bmo_remote::openapi::openapi_json());
-      return ExitCode::SUCCESS;
+      return match bmo_remote::openapi::openapi_json() {
+        Ok(document) => {
+          print!("{document}");
+          ExitCode::SUCCESS
+        }
+        Err(why) => {
+          eprintln!("bmo-remote: the OpenAPI document could not be written: {why}");
+          ExitCode::FAILURE
+        }
+      };
     }
     // The import reads its own arguments and never the deployment's settings.
     Word::Import {

@@ -127,6 +127,7 @@
   one that does not match is refused.
 - **Ending a session** kills the tmux session and every program in it. The remote screen ends one when its
   tab is closed, after asking.
+- **The tab that stands,** where the one kept is not among the open tabs, is the first open tab.
 
 ## The desktop
 
@@ -185,9 +186,10 @@
 
 - **The desktop is always on this machine.** The relay dials the setting `desktop.host`, `127.0.0.1`, and
   nothing else, whatever destination the browser's request names.
-- **Which port it dials is a value in this repository's store.** With none, or one that is not a port, it
-  dials the setting `desktop.port`, 3389, the usual RDP port. `bmo node remote-desktop` shows it and sets
-  it (`docs/api.md`, 「The command」).
+- **Which port it dials is a value in this repository's store.** The port, where the store holds none, is the
+  setting `desktop.port`, 3389, the usual RDP port. A store that cannot be read, or a stored value that is no
+  port, refuses the connection, naming `desktop_port` and the value. `bmo node remote-desktop` shows it and
+  sets it (`docs/api.md`, 「The command」).
 - **The desktop is gnome-remote-desktop's remote login**, which listens on 3389, so no value is stored and
   the default names it.
 - **The relay reads the store on every connection**, so moving the desktop to another RDP server is a
@@ -440,7 +442,7 @@
   settings file or its environment, beside its token. It is never in the repository, a log, a document or
   a page.
 - **The service tells the page only whether it keeps one,** with the account name the desktop is reached
-  as.
+  as. The account name, where none is given, is the operating system user the sidecar runs as.
 - **Where it keeps one, the relay answers the desktop's authentication for the page** (「Network-level
   authentication」) and uses it for nothing else: it logs no session on.
   - The page sends a fixed placeholder as the password, since the client builds no connection without one.

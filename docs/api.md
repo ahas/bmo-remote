@@ -257,7 +257,7 @@ A SQLite file, the one `store.path` names, opened and migrated when the service 
 
 | Key | What it is |
 |---|---|
-| `desktop_port` | the port the relay dials, read on every connection; with none, or one that is not a whole number from 1 to 65535, `desktop.port` is dialled |
+| `desktop_port` | the port the relay dials, read on every connection; with none, `desktop.port` is dialled, and a value that is not a whole number from 1 to 65535 refuses the connection, naming `desktop_port` and the value |
 
 ## The command
 
@@ -284,8 +284,8 @@ A SQLite file, the one `store.path` names, opened and migrated when the service 
     restart.
   - **What it prints:** one line, `remote-desktop: the desktop is dialled on port <port>.`; with no stored
     port, `remote-desktop: the desktop is dialled on port <port>, the default, since none is stored.`; with a
-    stored value that is not a port, `remote-desktop: the stored value '<value>' is not a port, so port
-    <port> is dialled.`
+    stored value that is not a port, `remote-desktop: the stored value '<value>' is not a port, so the relay
+    refuses to dial.`
   - **How it ends:** 0 on success. A `--port` value that is not a whole number from 1 to 65535 is refused on
     standard error, `remote-desktop: not a port: <value>`, nothing is written, and it ends 1; so does usage
     it does not take.

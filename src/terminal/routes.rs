@@ -221,7 +221,14 @@ impl Route for PasteTerminal {
 
     tokio::fs::create_dir_all(&folder).await.map_err(kept)?;
 
-    let moment = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_millis());
+    let moment = SystemTime::now()
+      .duration_since(UNIX_EPOCH)
+      .map_err(|why| {
+        Refused::failed(format!(
+          "the clock reads before the epoch, so the picture is named by no time: {why}"
+        ))
+      })?
+      .as_millis();
     let mut path = folder.join(format!("paste-{moment}.{ending}"));
 
     // Two pictures kept in the same millisecond are two files.

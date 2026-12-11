@@ -3,6 +3,8 @@
 //! relative path among them is read from the settings folder.
 
 use std::collections::HashMap;
+use std::ffi::OsString;
+use std::io;
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
@@ -102,7 +104,7 @@ pub struct Console {
 impl Settings {
   /// The settings of this process: its settings folder, then its environment.
   pub fn load() -> Result<Self, SettingsError> {
-    Self::read(&folder()?, None)
+    Self::read(&folder(std::env::var_os(SETTINGS_FOLDER), std::env::current_exe())?, None)
   }
 
   /// The settings read from `dir`, then from `environment` where it is given and from the process's own
@@ -131,14 +133,14 @@ impl Settings {
   }
 }
 
-/// The settings folder: the one the environment names, else the folder above the one holding the binary,
+/// The settings folder: the one `named` gives, else the folder above the one holding the binary at `binary`,
 /// a deployment's root.
-fn folder() -> Result<PathBuf, SettingsError> {
-  if let Some(named) = std::env::var_os(SETTINGS_FOLDER).filter(|named| !named.is_empty()) {
+pub fn folder(named: Option<OsString>, binary: io::Result<PathBuf>) -> Result<PathBuf, SettingsError> {
+  if let Some(named) = named.filter(|named| !named.is_empty()) {
     return Ok(PathBuf::from(named));
   }
 
-  let binary = std::env::current_exe().map_err(|why| SettingsError::NoFolder(why.to_string()))?;
+  let binary = binary.map_err(|why| SettingsError::NoFolder(why.to_string()))?;
 
   binary.parent().and_then(Path::parent).map(Path::to_path_buf).ok_or_else(|| {
     SettingsError::NoFolder(format!("{} stands in no folder above its own", binary.display()))

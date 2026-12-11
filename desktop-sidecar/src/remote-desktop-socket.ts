@@ -52,19 +52,29 @@ export const DEFAULT_DESKTOP_PORT = desktopPortSetting();
 export const DESKTOP_PORT_KEY = "desktop_port";
 
 export async function desktopPort(read: () => string | null | Promise<string | null> = readDesktopPortSetting): Promise<number> {
-  const value = Number(await read());
+  let stored: string | null;
 
-  return Number.isInteger(value) && value > 0 && value < 65536 ? value : DEFAULT_DESKTOP_PORT;
+  try {
+    stored = await read();
+  } catch (error) {
+    throw new Error(`${DESKTOP_PORT_KEY} could not be read from the store: ${error instanceof Error ? error.message : String(error)}`);
+  }
+
+  if (stored === null) return DEFAULT_DESKTOP_PORT;
+
+  const value = Number(stored);
+
+  if (stored.trim() === "" || !Number.isInteger(value) || value <= 0 || value >= 65536) {
+    throw new Error(`${DESKTOP_PORT_KEY} holds "${stored}", which is not a port number`);
+  }
+
+  return value;
 }
 
 async function readDesktopPortSetting(): Promise<string | null> {
-  try {
-    const row = await useStoreSql().get("SELECT value FROM kept_values WHERE key = ?", DESKTOP_PORT_KEY) as { value: string } | null;
+  const row = await useStoreSql().get("SELECT value FROM kept_values WHERE key = ?", DESKTOP_PORT_KEY) as { value: string } | null;
 
-    return row?.value ?? null;
-  } catch {
-    return null;
-  }
+  return row?.value ?? null;
 }
 
 export async function desktopTarget(): Promise<{ host: string; port: number }> {
@@ -571,7 +581,18 @@ export function createDesktopSocket(deps: DesktopSocketDeps) {
       return;
     }
 
-    const where = await target();
+    let where: { host: string; port: number };
+
+    try {
+      where = await target();
+    } catch (error) {
+      relays.delete(peer.id);
+      log(`remote desktop: ${error instanceof Error ? error.message : String(error)}`);
+      refuse(peer, { code: GENERAL_ERROR }, null);
+
+      return;
+    }
+
     const { request, nla } = prepare(x224);
 
     relay.upstream = deps.dial(where, request, {

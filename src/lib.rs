@@ -41,6 +41,8 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
   let store = Store::open(&settings.store.path).await.map_err(|why| why.to_string())?;
   let account = Account::current()?;
   terminal::tmux::client_environment().map_err(|why| why.to_string())?;
+  let terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+    .map_err(|why| format!("the terminate signal could not be listened for: {why}"))?;
   let listen = settings.server.listen;
   let face = match console::face(&settings.console.folder, &settings.console.token) {
     Ok(face) => Some(face),
@@ -59,27 +61,19 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
 
   // Both roads answer this router: the address configured, and the machine's socket beside its port.
   bmo_app_transport::serving(listener, router)
-    .with_graceful_shutdown(stopped())
+    .with_graceful_shutdown(stopped(terminate))
     .await
     .map_err(|why: io::Error| why.to_string())
 }
 
 /// Resolves once the process is told to stop: an interrupt, or the service manager's terminate.
-async fn stopped() {
+async fn stopped(mut terminate: tokio::signal::unix::Signal) {
   let interrupt = async {
     let _ = tokio::signal::ctrl_c().await;
-  };
-  let terminate = async {
-    match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-      Ok(mut signal) => {
-        signal.recv().await;
-      }
-      Err(_) => std::future::pending().await,
-    }
   };
 
   tokio::select! {
     () = interrupt => {}
-    () = terminate => {}
+    _ = terminate.recv() => {}
   }
 }
