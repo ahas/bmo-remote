@@ -8,8 +8,8 @@ use serde::de::DeserializeOwned;
 
 use crate::settings::Settings;
 use crate::wire::{
-  Account, Health, Terminal, TerminalPage, TerminalPaste, TerminalPasted, TerminalRename, TerminalRequest,
-  TerminalsQuery, WireError,
+  Account, Health, Terminal, TerminalPage, TerminalPaste, TerminalPasted, TerminalRequest, TerminalsQuery,
+  WireError,
 };
 
 /// Why a call reached no answer of the route's shape.
@@ -124,15 +124,6 @@ impl RemoteClient {
   /// `POST /terminals`: the session opened.
   pub async fn open_terminal(&self, asked: &TerminalRequest) -> Result<Terminal, ClientFailure> {
     Self::read(self.request(Method::POST, "/terminals").json(asked)).await
-  }
-
-  /// `PATCH /terminals/{terminalId}`: the session renamed.
-  pub async fn rename_terminal(
-    &self,
-    terminal_id: &str,
-    rename: &TerminalRename,
-  ) -> Result<Terminal, ClientFailure> {
-    Self::read(self.request(Method::PATCH, &format!("/terminals/{terminal_id}")).json(rename)).await
   }
 
   /// `POST /terminals/{terminalId}/pastes`: a pasted picture kept as a file on the session's machine.

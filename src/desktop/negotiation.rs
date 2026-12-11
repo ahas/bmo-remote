@@ -15,7 +15,6 @@ pub use ironrdp_pdu::nego::SecurityProtocol;
 
 const HEADER: usize = 11;
 const NEG_REQ: u8 = 1;
-const NEG_RSP: u8 = 2;
 const NEG_LENGTH: usize = 8;
 const CR_LF: [u8; 2] = [0x0d, 0x0a];
 const TPKT_VERSION: u8 = 3;
@@ -67,64 +66,4 @@ pub fn read_connection_request(bytes: &[u8]) -> Option<ConnectionRequest> {
     flags: bytes[at + 1],
     rest: bytes[at + NEG_LENGTH..].to_vec(),
   })
-}
-
-/// The request written out again over the original's header, with its lengths.
-pub fn write_connection_request(original: &[u8], request: &ConnectionRequest) -> Vec<u8> {
-  let mut negotiation = Vec::new();
-
-  if let Some(protocols) = request.protocols {
-    negotiation.push(NEG_REQ);
-    negotiation.push(request.flags);
-    negotiation.extend_from_slice(&(NEG_LENGTH as u16).to_le_bytes());
-    negotiation.extend_from_slice(&protocols.bits().to_le_bytes());
-  }
-
-  let length = HEADER + request.token.len() + negotiation.len() + request.rest.len();
-  let mut out = Vec::with_capacity(length);
-
-  out.extend_from_slice(&original[..HEADER]);
-  out[2..4].copy_from_slice(&(length as u16).to_be_bytes());
-  // The X.224 length indicator counts the header after itself.
-  out[4] = (length - 5) as u8;
-  out.extend_from_slice(&request.token);
-  out.extend_from_slice(&negotiation);
-  out.extend_from_slice(&request.rest);
-
-  out
-}
-
-/// A routing token as the request carries it: the redirection's load-balance info, ending in CR LF.
-pub fn routing_token(load_balance_info: &[u8]) -> Vec<u8> {
-  let mut out = load_balance_info.to_vec();
-
-  if !load_balance_info.ends_with(&CR_LF) {
-    out.extend_from_slice(&CR_LF);
-  }
-
-  out
-}
-
-/// The protocol a confirm says the server chose, or none where it chose none (a failure, or an old server
-/// that negotiates nothing).
-pub fn selected_protocol(confirm: &[u8]) -> Option<SecurityProtocol> {
-  if confirm.len() < HEADER + NEG_LENGTH || confirm[HEADER] != NEG_RSP {
-    return None;
-  }
-
-  let at = HEADER + 4;
-  let chosen = u32::from_le_bytes([confirm[at], confirm[at + 1], confirm[at + 2], confirm[at + 3]]);
-
-  Some(SecurityProtocol::from_bits_retain(chosen))
-}
-
-/// The confirm with another protocol said to be chosen, in a copy.
-pub fn with_selected_protocol(confirm: &[u8], protocol: SecurityProtocol) -> Vec<u8> {
-  let mut out = confirm.to_vec();
-
-  if selected_protocol(&out).is_some() {
-    out[HEADER + 4..HEADER + 8].copy_from_slice(&protocol.bits().to_le_bytes());
-  }
-
-  out
 }

@@ -7,7 +7,7 @@
 //! public key bound to a nonce of the relay's own; and, once the server has bound the same key back, the
 //! credentials. The caller carries the bytes; this module only says what to send for what came.
 
-use der::{Decode as _, Encode as _, Header, SliceReader};
+use der::Decode as _;
 use sspi::credssp::{ClientMode, ClientState, CredSspClient, CredSspMode, TsRequest};
 use sspi::ntlm::NtlmConfig;
 use sspi::{AuthIdentity, Credentials as SspiCredentials, Username};
@@ -56,20 +56,6 @@ pub fn server_public_key(certificate: &[u8]) -> Result<Vec<u8>, NlaError> {
       .raw_bytes()
       .to_vec(),
   )
-}
-
-/// The length of one whole TSRequest at the front of a stream, or none while its header is incomplete.
-pub fn message_length(bytes: &[u8]) -> Result<Option<usize>, NlaError> {
-  let mut reader = SliceReader::new(bytes).map_err(failed)?;
-  let header = match Header::decode(&mut reader) {
-    Ok(header) => header,
-    Err(why) if matches!(why.kind(), der::ErrorKind::Incomplete { .. }) => return Ok(None),
-    Err(why) => return Err(failed(why)),
-  };
-  let head = header.encoded_len().and_then(usize::try_from).map_err(failed)?;
-  let body = usize::try_from(header.length).map_err(failed)?;
-
-  Ok(Some(head + body))
 }
 
 /// What to send for what the server sent, and whether it was the last.

@@ -1,7 +1,7 @@
 //! RDCleanPath, the handshake IronRDP's web client expects from a websocket gateway (`docs/remote.md`,
 //! 「The relay」): the browser's request read, and the response or the error it is answered with.
 
-use ironrdp_rdcleanpath::{RDCleanPathErr, RDCleanPathPdu, VERSION_1};
+use ironrdp_rdcleanpath::{RDCleanPathPdu, VERSION_1};
 
 pub use ironrdp_rdcleanpath::{GENERAL_ERROR_CODE, NEGOTIATION_ERROR_CODE};
 
@@ -68,20 +68,4 @@ pub struct Failure {
   pub http_status: Option<u16>,
   pub wsa_error: Option<u16>,
   pub tls_alert: Option<u8>,
-}
-
-/// The error answer for a failure before the response.
-pub fn encode_error(failure: Failure) -> Result<Vec<u8>, CleanPathError> {
-  let pdu = RDCleanPathPdu {
-    version: VERSION_1,
-    error: Some(RDCleanPathErr {
-      error_code: failure.code,
-      http_status_code: failure.http_status,
-      wsa_last_error: failure.wsa_error,
-      tls_alert_code: failure.tls_alert,
-    }),
-    ..RDCleanPathPdu::default()
-  };
-
-  pdu.to_der().map_err(|why| CleanPathError(why.to_string()))
 }

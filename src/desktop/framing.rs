@@ -4,10 +4,9 @@
 //! cannot frame is passed on untouched from then on. The client's stream is only counted, for where the
 //! relay may type into it.
 
-use ironrdp_pdu::fast_path::{EncryptionFlags, FastPathHeader, FastPathUpdatePdu};
-use ironrdp_pdu::rdp::headers::CompressionFlags;
+use ironrdp_pdu::fast_path::FastPathUpdatePdu;
 use ironrdp_pdu::tpkt::TpktHeader;
-use ironrdp_pdu::{Action, Decode, PduInfo, ReadCursor, find_size};
+use ironrdp_pdu::{Action, PduInfo, find_size};
 
 // The shortest TPKT packet that frames anything: its header and an X.224 one.
 const MIN_TPKT_LENGTH: usize = 7;
@@ -21,24 +20,6 @@ const ACTION_MASK: u8 = 0x03;
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
 pub struct FramingError(&'static str);
-
-/// The whole length of the TPKT packet at the front of a stream once all of it is there, or none while it
-/// is incomplete.
-pub fn tpkt_length(bytes: &[u8]) -> Result<Option<usize>, FramingError> {
-  if bytes.len() < TpktHeader::SIZE {
-    return Ok(None);
-  }
-
-  let header =
-    TpktHeader::read(&mut ReadCursor::new(bytes)).map_err(|_| FramingError("not a TPKT packet"))?;
-  let length = header.packet_length();
-
-  if length < MIN_TPKT_LENGTH {
-    return Err(FramingError("bad TPKT length"));
-  }
-
-  Ok((bytes.len() >= length).then_some(length))
-}
 
 // The PDU at the front of a stream, or none while its header is incomplete. A first byte with both action
 // bits set is the TPKT version or no PDU at all, which is known from that byte alone, before the TPKT header
@@ -82,29 +63,6 @@ pub struct FastPathUpdate<'a> {
   pub update: FastPathUpdatePdu<'a>,
   /// Whether its data is bulk-compressed, and so not readable here.
   pub compressed: bool,
-}
-
-/// The updates of a fast-path PDU, as views into it; none when the PDU cannot be read as clear text.
-pub fn fast_path_updates(pdu: &[u8]) -> Option<Vec<FastPathUpdate<'_>>> {
-  let mut cursor = ReadCursor::new(pdu);
-  let header = FastPathHeader::decode(&mut cursor).ok()?;
-
-  if header.flags.contains(EncryptionFlags::ENCRYPTED) {
-    return None;
-  }
-
-  let mut updates = Vec::new();
-
-  while !cursor.is_empty() {
-    let update = FastPathUpdatePdu::decode(&mut cursor).ok()?;
-    let compressed = update
-      .compression_flags
-      .is_some_and(|flags| flags.contains(CompressionFlags::COMPRESSED));
-
-    updates.push(FastPathUpdate { update, compressed });
-  }
-
-  Some(updates)
 }
 
 /// What the server sends, cut into its PDUs.
