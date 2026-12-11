@@ -33,14 +33,14 @@ pub const VERSION: &str = match option_env!("BMO_VERSION") {
   None => env!("CARGO_PKG_VERSION"),
 };
 
-/// Opens the store, reads the account, checks the environment a terminal client is handed, stands the console
+/// Opens the store, reads the account, reads the environment a terminal client is handed, stands the console
 /// face and starts the desktop sidecar, then answers the routes on the settings' address until the process is
 /// told to stop. A console face that cannot stand leaves the console's credential taken nowhere and every other
 /// route answered to the service's own token.
 pub async fn serve(settings: Settings) -> Result<(), String> {
   let store = Store::open(&settings.store.path).await.map_err(|why| why.to_string())?;
   let account = Account::current()?;
-  terminal::tmux::client_environment().map_err(|why| why.to_string())?;
+  let environment = terminal::tmux::client_environment().map_err(|why| why.to_string())?;
   let terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
     .map_err(|why| format!("the terminate signal could not be listened for: {why}"))?;
   let listen = settings.server.listen;
@@ -53,7 +53,7 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
   };
 
   let sidecar = Sidecar::start(&settings, &account);
-  let router = http::router(Standing::new(settings, store, account, sidecar), face)
+  let router = http::router(Standing::new(settings, store, account, sidecar, environment), face)
     .map_err(|faults| faults.join("; "))?;
   let listener = TcpListener::bind(listen)
     .await

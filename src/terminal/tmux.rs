@@ -118,23 +118,27 @@ struct Ran {
   stderr: String,
 }
 
-/// The service's tmux server: its socket, its configuration file and the account's login shell.
+/// The service's tmux server: its socket, its configuration file, the account's login shell and the
+/// environment every tmux client is started with.
 #[derive(Debug)]
 pub struct Tmux {
   socket: String,
   config: PathBuf,
   shell: String,
+  environment: Vec<(String, String)>,
   // Whether the server has been brought up and configured by this process.
   prepared: Mutex<bool>,
 }
 
 impl Tmux {
-  /// The holder of the server on `socket`, configured by `config`, starting sessions in `shell`.
-  pub fn new(socket: &str, config: &Path, shell: &str) -> Self {
+  /// The holder of the server on `socket`, configured by `config`, starting sessions in `shell`; every tmux
+  /// client it runs is handed `environment`, as [`client_environment`] reads it.
+  pub fn new(socket: &str, config: &Path, shell: &str, environment: Vec<(String, String)>) -> Self {
     Self {
       socket: socket.to_owned(),
       config: config.to_owned(),
       shell: shell.to_owned(),
+      environment,
       prepared: Mutex::new(false),
     }
   }
@@ -142,6 +146,11 @@ impl Tmux {
   /// The socket the sessions stand on.
   pub fn socket(&self) -> &str {
     &self.socket
+  }
+
+  /// What every tmux client of this server is started with.
+  pub fn environment(&self) -> &[(String, String)] {
+    &self.environment
   }
 
   async fn run(&self, args: &[&str]) -> Result<Ran, TmuxError> {
@@ -154,7 +163,7 @@ impl Tmux {
       .arg(&self.socket)
       .args(args)
       .env_clear()
-      .envs(client_environment()?)
+      .envs(self.environment.iter().map(|(key, value)| (key, value)))
       .stdin(Stdio::null())
       .stdout(Stdio::piped())
       .stderr(Stdio::piped())
@@ -183,8 +192,9 @@ impl Tmux {
     Ok(ran.stdout)
   }
 
-  async fn answers(&self) -> bool {
-    self.run(&["list-sessions"]).await.is_ok_and(|ran| ran.success)
+  // Whether a server answers on the socket; a tmux that cannot be run is an error, not a server not yet up.
+  async fn answers(&self) -> Result<bool, TmuxError> {
+    Ok(self.run(&["list-sessions"]).await?.success)
   }
 
   /// Starts the server as a transient user unit; a unit of that name left standing without a server
@@ -251,11 +261,11 @@ impl Tmux {
   }
 
   async fn bring_up(&self) -> Result<(), TmuxError> {
-    if !self.answers().await {
+    if !self.answers().await? {
       self.launch().await?;
 
       // A just-started server is asked until it answers on its socket, for as long as its unit runs.
-      while !self.answers().await {
+      while !self.answers().await? {
         if !self.unit_runs().await {
           return Err(TmuxError(format!("tmux server on socket {} ended before it answered", self.socket)));
         }
@@ -280,7 +290,7 @@ impl Tmux {
   pub async fn ready(&self) -> Result<(), TmuxError> {
     let mut prepared = self.prepared.lock().await;
 
-    if *prepared && !self.answers().await {
+    if *prepared && !self.answers().await? {
       *prepared = false;
     }
 
@@ -322,7 +332,8 @@ impl Tmux {
       "t-{}",
       rand::random::<[u8; 6]>().iter().map(|byte| format!("{byte:02x}")).collect::<String>()
     );
-    let home = home(&|name| std::env::var(name).ok())?;
+    let home =
+      home(&|name| self.environment.iter().find(|(key, _)| key == name).map(|(_, value)| value.clone()))?;
 
     self
       .must(&["new-session", "-d", "-s", &id, "-c", &home, "-x", "80", "-y", "24"])

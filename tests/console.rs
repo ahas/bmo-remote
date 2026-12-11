@@ -81,7 +81,8 @@ async fn service(name: &str, service_token: &str, console_token: &str) -> (Strin
   let account = Account::current().expect("the account is read");
   let sidecar = Sidecar::start(&settings, &account);
   let router =
-    http::router(Standing::new(settings, store, account, sidecar), face).expect("the routes stand");
+    http::router(Standing::new(settings, store, account, sidecar, scratch.client_environment()), face)
+      .expect("the routes stand");
   let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
   let address = format!("http://{}", listener.local_addr().expect("the port is known"));
 

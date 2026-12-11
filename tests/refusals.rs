@@ -4,9 +4,12 @@
 use std::ffi::OsString;
 use std::io;
 use std::path::PathBuf;
+use std::time::Duration;
 
 use bmo_remote::settings::{SETTINGS_FOLDER, SettingsError, folder};
-use bmo_remote::terminal::tmux::client_environment_of;
+use bmo_remote::terminal::tmux::{Tmux, client_environment_of};
+
+use crate::scratch::Scratch;
 
 fn lookup(written: &'static [(&'static str, &'static str)]) -> impl Fn(&str) -> Option<String> {
   move |name| written.iter().find(|(key, _)| *key == name).map(|(_, value)| (*value).to_owned())
@@ -62,4 +65,22 @@ fn a_client_with_both_is_handed_them_beside_the_default_path() {
   assert_eq!(value("HOME"), Some("/home/tester"));
   assert_eq!(value("USER"), Some("tester"));
   assert_eq!(value("PATH"), Some("/bin:/usr/bin"));
+}
+
+#[tokio::test]
+async fn a_tmux_that_cannot_be_run_is_an_error_at_once_and_no_server_not_yet_up() {
+  let scratch = Scratch::new("refusals", "no-tmux");
+  let environment = scratch
+    .client_environment()
+    .into_iter()
+    .map(
+      |(key, value)| if key == "PATH" { (key, scratch.path().display().to_string()) } else { (key, value) },
+    )
+    .collect();
+  let tmux =
+    Tmux::new("bmo-remote-refusals-no-tmux", &scratch.path().join("tmux.conf"), "/bin/sh", environment);
+  let listed = tokio::time::timeout(Duration::from_secs(10), tmux.list()).await;
+  let error = listed.expect("the call ends instead of waiting for a server").unwrap_err();
+
+  assert!(error.to_string().contains("tmux could not be run"), "{error}");
 }

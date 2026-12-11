@@ -11,8 +11,6 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize, native_pty_s
 use tokio::sync::{mpsc, oneshot};
 use tokio::time::{Instant, sleep_until};
 
-use crate::terminal::tmux::client_environment;
-
 // Output is gathered for at most this long, or this much, before it is handed on.
 const FLUSH_AFTER: Duration = Duration::from_millis(30);
 const FLUSH_BYTES: usize = 16 * 1024;
@@ -63,8 +61,14 @@ pub struct Attach {
 #[error("{0}")]
 pub struct AttachError(String);
 
-/// Attaches a client to the session `id` on the tmux `socket`, at `cols` by `rows` as the browser asked.
-pub fn attach(socket: &str, id: &str, cols: f64, rows: f64) -> Result<Attach, AttachError> {
+/// Attaches a client handed `environment` to the session `id` on the tmux `socket`, at `cols` by `rows` as the browser asked.
+pub fn attach(
+  socket: &str,
+  environment: &[(String, String)],
+  id: &str,
+  cols: f64,
+  rows: f64,
+) -> Result<Attach, AttachError> {
   let cols = clamp_size(cols, MAX_COLS, DEFAULT_COLS);
   let rows = clamp_size(rows, MAX_ROWS, DEFAULT_ROWS);
   let pair = native_pty_system()
@@ -80,7 +84,7 @@ pub fn attach(socket: &str, id: &str, cols: f64, rows: f64) -> Result<Attach, At
   command.args(["-u", "-L", socket, "attach-session", "-t", &format!("={id}")]);
   command.env_clear();
 
-  for (key, value) in client_environment().map_err(|why| AttachError(why.to_string()))? {
+  for (key, value) in environment {
     command.env(key, value);
   }
 

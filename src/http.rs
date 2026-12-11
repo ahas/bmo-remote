@@ -187,8 +187,15 @@ pub struct Standing {
 }
 
 impl Standing {
-  pub fn new(settings: Settings, store: Store, account: Account, sidecar: Sidecar) -> Self {
-    let tmux = Tmux::new(&settings.terminal.socket, &settings.terminal.config, &account.shell);
+  /// `environment` is what every tmux client is started with, as `terminal::tmux::client_environment` reads it.
+  pub fn new(
+    settings: Settings,
+    store: Store,
+    account: Account,
+    sidecar: Sidecar,
+    environment: Vec<(String, String)>,
+  ) -> Self {
+    let tmux = Tmux::new(&settings.terminal.socket, &settings.terminal.config, &account.shell, environment);
 
     Self {
       settings: Arc::new(settings),

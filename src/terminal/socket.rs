@@ -134,14 +134,15 @@ async fn view(mut socket: WebSocket, standing: Arc<Standing>, id: String, cols: 
       return close(socket, CLOSE_FAILED, "attach failed").await;
     }
   };
-  let mut client = match pty::attach(standing.tmux.socket(), &session.id, cols, rows) {
-    Ok(client) => client,
-    Err(why) => {
-      let reason = Some(why.to_string());
-      error(&mut socket, ATTACH_FAILED_BECAUSE, "the terminal could not be attached", reason).await;
-      return close(socket, CLOSE_FAILED, "attach failed").await;
-    }
-  };
+  let mut client =
+    match pty::attach(standing.tmux.socket(), standing.tmux.environment(), &session.id, cols, rows) {
+      Ok(client) => client,
+      Err(why) => {
+        let reason = Some(why.to_string());
+        error(&mut socket, ATTACH_FAILED_BECAUSE, "the terminal could not be attached", reason).await;
+        return close(socket, CLOSE_FAILED, "attach failed").await;
+      }
+    };
 
   control(
     &mut socket,
