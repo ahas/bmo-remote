@@ -76,6 +76,7 @@
       "end_one": "{name} 세션을 종료할까요?"
     },
     "error": {
+      "access-unchecked": "계정 서비스가 응답하지 않아 권한을 확인하지 못했고, 요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요.",
       "access_denied": "접근이 거부됐습니다.",
       "attach-failed-because": "터미널에 연결하지 못했습니다: {reason}",
       "bad-request": "원격 서비스가 요청을 읽지 못했습니다.",

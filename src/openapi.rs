@@ -61,8 +61,14 @@ impl Operation {
     let mut codes = self.codes.to_vec();
     let mut parameters = self.parameters;
 
-    if self.reader == Reader::Screen {
+    // A unit's key is refused on every route; the face refuses one it could not check.
+    if !codes.contains(&FORBIDDEN) {
       codes.insert(1, FORBIDDEN);
+    }
+    if self.tag != "console" {
+      codes.insert(2, UNCHECKED);
+    }
+    if self.reader == Reader::Screen {
       parameters.insert(0, owner_role());
     }
 
@@ -108,8 +114,10 @@ fn path_parameter(name: &str, description: &str) -> Value {
   })
 }
 
-/// The code of a call whose reader's role does not allow the screen.
+/// The code of a call whose reader's role, or whose unit's key, does not allow the route.
 const FORBIDDEN: &str = "forbidden";
+/// The code of a unit's key the account service did not answer for.
+const UNCHECKED: &str = "access-unchecked";
 
 /// The reader's role the console sets on every route the screen uses.
 fn owner_role() -> Value {
@@ -378,7 +386,8 @@ pub fn openapi() -> Value {
         "bearer": {
           "type": "http",
           "scheme": "bearer",
-          "description": "The console's credential, or the service's own token (docs/api.md, Conventions).",
+          "description":
+            "The console's credential, the service's own token, or a unit's own key (docs/api.md, Units).",
         },
       },
     },

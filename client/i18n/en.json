@@ -76,6 +76,7 @@
       "end_one": "End the session {name}?"
     },
     "error": {
+      "access-unchecked": "The account service did not answer, so your permission could not be checked and the request was not carried out. Try again later.",
       "access_denied": "Access was denied.",
       "attach-failed-because": "Could not connect to the terminal: {reason}",
       "bad-request": "The remote service could not read the request.",

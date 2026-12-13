@@ -3,6 +3,7 @@
 use axum::http::{Method, StatusCode};
 use axum::response::Response;
 
+use crate::callers::{Asked, HEALTH, VIEWER};
 use crate::client::RemoteClient;
 use crate::http::{Call, Reader, Refused, Route, answer};
 use crate::settings::Settings;
@@ -16,6 +17,14 @@ impl Route for Health {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/health";
   const READER: Reader = Reader::Caller;
+
+  fn asked(&self) -> Asked {
+    Asked {
+      relation: VIEWER,
+      object: HEALTH,
+      personal: false,
+    }
+  }
 
   async fn answer(&self, _call: Call) -> Result<Response, Refused> {
     Ok(answer(

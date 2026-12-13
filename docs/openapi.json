@@ -182,7 +182,7 @@
     },
     "securitySchemes": {
       "bearer": {
-        "description": "The console's credential, or the service's own token (docs/api.md, Conventions).",
+        "description": "The console's credential, the service's own token, or a unit's own key (docs/api.md, Units).",
         "scheme": "bearer",
         "type": "http"
       }
@@ -230,7 +230,8 @@
         ],
         "x-codes": [
           "unauthorized",
-          "forbidden"
+          "forbidden",
+          "access-unchecked"
         ]
       }
     },
@@ -257,7 +258,8 @@
           "console"
         ],
         "x-codes": [
-          "unauthorized"
+          "unauthorized",
+          "forbidden"
         ]
       }
     },
@@ -339,7 +341,8 @@
         ],
         "x-codes": [
           "unauthorized",
-          "forbidden"
+          "forbidden",
+          "access-unchecked"
         ]
       }
     },
@@ -371,7 +374,8 @@
         ],
         "x-codes": [
           "unauthorized",
-          "forbidden"
+          "forbidden",
+          "access-unchecked"
         ]
       }
     },
@@ -403,7 +407,8 @@
         ],
         "x-codes": [
           "unauthorized",
-          "forbidden"
+          "forbidden",
+          "access-unchecked"
         ]
       }
     },
@@ -430,7 +435,9 @@
           "health"
         ],
         "x-codes": [
-          "unauthorized"
+          "unauthorized",
+          "forbidden",
+          "access-unchecked"
         ]
       }
     },
@@ -500,6 +507,7 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
+          "access-unchecked",
           "bad-request",
           "failed"
         ]
@@ -549,6 +557,7 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
+          "access-unchecked",
           "bad-request",
           "failed"
         ]
@@ -592,6 +601,7 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
+          "access-unchecked",
           "not-found",
           "failed"
         ]
@@ -640,6 +650,7 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
+          "access-unchecked",
           "not-found",
           "failed"
         ]
@@ -698,6 +709,7 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
+          "access-unchecked",
           "bad-request",
           "not-found",
           "failed"
@@ -759,6 +771,7 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
+          "access-unchecked",
           "bad-request",
           "not-found",
           "failed"
@@ -803,6 +816,7 @@
         "x-codes": [
           "unauthorized",
           "forbidden",
+          "access-unchecked",
           "not-found",
           "failed"
         ]

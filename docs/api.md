@@ -12,12 +12,11 @@ follows the version rule (「Versions」).
 - **The service's paths carry no prefix.** A console or gateway that serves it to a browser mounts it under
   its own base, `/api/remote/` for the console, and passes each path on unchanged. The routes below are the
   service's own.
-- **Two credentials, each a bearer token:** the console's credential, `console.token`, which the console
-  presents on every request it hands on, and the service's own token, `server.token`, which the command
-  presents. A missing or wrong one is answered 401 `unauthorized`, and an upgrade is refused so before it is
-  taken.
-  - The console face's routes take the console's credential alone (「The console face」).
-  - The health takes the service's own token alone.
+- **Every route and socket needs a bearer:** the console's credential, `console.token`, the service's own
+  token, `server.token`, which the command presents, or a unit's own key (「Units」). A request with no bearer
+  is answered 401 `unauthorized`, and an upgrade is refused so before it is taken.
+  - The console face's routes take the console's credential or the console's key (「The console face」).
+  - The health takes the service's own token, or the key of a unit holding its relation.
   - Every route the screen uses, the account, the terminal routes and the sockets, takes either. A call
     carrying the console's credential is held to the manifest's role as bmo-ui's console plugin contract
     states it (bmo-ui's `docs/console-bundles.md`, 「Roles and the owner key」), through the console face's
@@ -44,13 +43,39 @@ follows the version rule (「Versions」).
 | the console's sign-in, on every route and every upgrade | the console (「What the console does」) |
 | the `Origin` of a websocket upgrade against the host it was sent to, or the forwarded host behind the proxy, refused 403 | the console |
 | the bearer token, the console's credential or the service's own | this service |
+| a unit's key: the relation the unit holds, and on the screen's routes the person it acts for | the account service, asked by this service (「Units」) |
 | the reader's role against the manifest's on every route the screen uses and on the bundle's files | this service, through bmo-chat's console face |
 | reachable from this machine alone | this service's settings: `server.listen` is a loopback address |
+
+## Units
+
+A bearer that is neither token is taken as a unit's own key and judged by the account service (bmo-web's
+`docs/accounts.md`, 「Relations」):
+
+| Route | Asked of the key |
+|---|---|
+| `GET /health` | `viewer` on `remote/health:root` |
+| a `GET` of the screen that is no socket | `viewer` on `remote/screen:*` |
+| every other route of the screen, and every socket | `editor` on `remote/screen:*` |
+| the console face's routes | `editor` on `remote/console:root` |
+
+A route of the screen is a person's: the call names them in `Owner-Key`, and the key holds the relation both as
+the unit and for that person. No person is given a relation of their own here, so the account service answers
+yes for a platform administrator alone. A key that holds less, a call that names nobody and a key the account
+service does not know are 403 `forbidden`; a check the account service does not answer is 502
+`access-unchecked`.
+
+The service reads the account service's address and token at start from the `[server]` table of `env/web.toml`
+under the data root, which `BMO_DATA_DIR` names, else `.local/share/bmo/data` under the home. Its own key is
+`env/identity/remote.token` there, and under it the service declares what `relations.toml` allows at every
+start, the list replacing what it declared before. A call of the account service carries that token as its
+bearer and the key in `Caller-Key`; one refused with 401 or 403 is made once more without the key, save the
+declaration. Where no account service is named, no unit's key is taken.
 
 ## Health
 
 `GET /health` answers `ready`, `reason` (null while it is ready) and `version`: the store is open and the
-service answers. It takes the service's own token alone.
+service answers. It takes the service's own token, or a unit's key (「Units」).
 
 ## The account
 
@@ -230,11 +255,12 @@ paths from the bundle's folder, and refuses at start a manifest the contract ref
 | Status | Code | When |
 |---|---|---|
 | 400 | `bad-request` | the body or the query is not the shape the route takes; the sentence names what is wrong |
-| 401 | `unauthorized` | the bearer token is missing or wrong |
-| 403 | `forbidden` | a route the screen uses, or a file of the bundle, is called with the console's credential and no role that allows the manifest's |
+| 401 | `unauthorized` | the bearer is missing, or the console's credential is presented where it is not taken |
+| 403 | `forbidden` | a route the screen uses, or a file of the bundle, is called by the console with no role that allows the manifest's; or a unit's key holds less than the route asks; where an account service is named, the console face answers so to the service's own token too |
 | 404 | `not-found` | no member stands at the key the path names, or the bundle holds no file at the path |
 | 404 | `no-route` | no route or socket answers the method and path |
 | 500 | `failed` | tmux could not read, open, rename or end the sessions; the sentence is the failure |
+| 502 | `access-unchecked` | the account service did not answer the check of a unit's key |
 
 ## The client
 
@@ -292,7 +318,7 @@ A SQLite file, the one `store.path` names, opened and migrated when the service 
 
 ## What the service reaches beside the units
 
-It calls no other unit.
+Of the units it calls the account service alone (「Units」).
 
 - **tmux and `systemd-run`** on this machine, for the terminal sessions and their server's transient unit.
 - **The passwd database** of this machine, for the account's login shell.

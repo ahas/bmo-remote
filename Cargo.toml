@@ -20,6 +20,8 @@ test = false
 
 [dependencies]
 axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
+# The console under its own key, which the face asks the account service about.
+async-trait = "0.1.92"
 # The road between units of one machine: the socket beside its own port, and the socket beside each
 # unit it calls.
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport", features = ["serve"] }

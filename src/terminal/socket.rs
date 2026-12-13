@@ -11,6 +11,7 @@ use axum::http::Method;
 use axum::response::{IntoResponse, Response};
 use serde_json::{Map, Number, Value, json};
 
+use crate::callers::Asked;
 use crate::http::{Call, Refused, Route, Standing};
 use crate::terminal::pty::{self, Attach, Event};
 use crate::terminal::tmux::is_terminal_id;
@@ -72,6 +73,11 @@ pub struct TerminalSocket;
 impl Route for TerminalSocket {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/terminals/{terminalId}/socket";
+
+  // A socket types into the machine, whatever its method.
+  fn asked(&self) -> Asked {
+    Asked::screen(true)
+  }
 
   async fn answer(&self, mut call: Call) -> Result<Response, Refused> {
     let id = call.path_param("terminalId").await?;

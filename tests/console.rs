@@ -18,9 +18,9 @@ use serde_json::Value;
 use crate::scratch::Scratch;
 
 /// The service's own token, which the command presents.
-const TOKEN: &str = "console-test-service";
+pub const TOKEN: &str = "console-test-service";
 /// The console's credential.
-const CONSOLE: &str = "console-test-console";
+pub const CONSOLE: &str = "console-test-console";
 
 /// The bmo-ui release file the client vendors, as its package manifest names it.
 fn vendored_release() -> PathBuf {
@@ -46,7 +46,7 @@ fn vendored_layer() -> String {
 }
 
 /// A bundle folder as the build writes one, on the vendored release.
-fn bundle_folder(folder: &Path) -> PathBuf {
+pub fn bundle_folder(folder: &Path) -> PathBuf {
   let bundle = folder.join("bundle");
 
   std::fs::create_dir_all(bundle.join("chunks")).expect("the bundle folder is made");
@@ -76,7 +76,7 @@ async fn service(name: &str, service_token: &str, console_token: &str) -> (Strin
     ("BMO_REMOTE_SIDECAR__FOLDER".to_owned(), folder.join("no-sidecar").display().to_string()),
   ]);
   let settings = Settings::read(folder, Some(environment)).expect("the settings are read");
-  let face = console::face(&settings.console.folder, &settings.console.token).ok();
+  let face = console::face(&settings.console.folder, &settings.console.token, None).ok();
   let store = Store::open(&settings.store.path).await.expect("the store opens");
   let account = Account::current().expect("the account is read");
   let sidecar = Sidecar::start(&settings, &account);

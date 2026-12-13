@@ -3,6 +3,7 @@
 //! (`docs/remote.md`, `docs/api.md`).
 
 pub mod account;
+pub mod callers;
 pub mod client;
 pub mod clients;
 pub mod command;
@@ -48,7 +49,9 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
   let terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
     .map_err(|why| format!("the terminate signal could not be listened for: {why}"))?;
   let listen = settings.server.listen;
-  let face = match console::face(&settings.console.folder, &settings.console.token) {
+  let accounts = accounts();
+  let keyed = accounts.clone().map(|accounts| console::keyed(accounts, &settings.server.token));
+  let face = match console::face(&settings.console.folder, &settings.console.token, keyed) {
     Ok(face) => Some(face),
     Err(why) => {
       eprintln!("bmo-remote: the console face is not served: {why}");
@@ -57,13 +60,13 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
   };
 
   let sidecar = Sidecar::start(&settings, &account);
-  let router = http::router(Standing::new(settings, store, account, sidecar, environment), face)
-    .map_err(|faults| faults.join("; "))?;
+  let standing = Standing::new(settings, store, account, sidecar, environment).keyed_by(accounts.clone());
+  let router = http::router(standing, face).map_err(|faults| faults.join("; "))?;
   let listener = TcpListener::bind(listen)
     .await
     .map_err(|why| format!("{listen} could not be listened on: {why}"))?;
 
-  if let Some(accounts) = accounts() {
+  if let Some(accounts) = accounts {
     tokio::spawn(declared::keep_declared(accounts, declared::PAUSE));
   }
 
@@ -74,8 +77,8 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
     .map_err(|why: io::Error| why.to_string())
 }
 
-/// The account service the data root names, or none where it names none, said once: the service then declares
-/// nothing.
+/// The account service the data root names, or none where it names none, said once: the service then takes no
+/// unit's key and declares nothing.
 fn accounts() -> Option<Arc<Accounts>> {
   let root = declared::data_root(std::env::var_os("BMO_DATA_DIR"), std::env::var_os("HOME"));
   let read = root
@@ -85,7 +88,7 @@ fn accounts() -> Option<Arc<Accounts>> {
   match read {
     Ok(accounts) => Some(Arc::new(accounts)),
     Err(why) => {
-      eprintln!("bmo-remote: the relations are not declared: {why}");
+      eprintln!("bmo-remote: no unit's key is taken: {why}");
       None
     }
   }

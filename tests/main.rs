@@ -4,6 +4,7 @@
 mod console;
 mod declared;
 mod import;
+mod keys;
 mod pastes;
 mod refusals;
 mod road;

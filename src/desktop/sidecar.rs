@@ -20,6 +20,7 @@ use tokio_tungstenite::tungstenite::{self, Message};
 use tokio_tungstenite::{MaybeTlsStream, WebSocketStream};
 
 use crate::account::Account;
+use crate::callers::Asked;
 use crate::http::{Call, Refused, Route};
 use crate::settings::Settings;
 
@@ -140,6 +141,11 @@ impl Route for DesktopSocket {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/desktop/socket";
 
+  // A socket types into the machine, whatever its method.
+  fn asked(&self) -> Asked {
+    Asked::screen(true)
+  }
+
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     hand_on(call).await
   }
@@ -154,6 +160,11 @@ impl Route for PointerSocket {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/desktop/pointer";
 
+  // A socket types into the machine, whatever its method.
+  fn asked(&self) -> Asked {
+    Asked::screen(true)
+  }
+
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     hand_on(call).await
   }
@@ -167,6 +178,11 @@ pub struct KeysSocket;
 impl Route for KeysSocket {
   const METHOD: Method = Method::GET;
   const PATH: &'static str = "/desktop/keys";
+
+  // A socket types into the machine, whatever its method.
+  fn asked(&self) -> Asked {
+    Asked::screen(true)
+  }
 
   async fn answer(&self, call: Call) -> Result<Response, Refused> {
     hand_on(call).await

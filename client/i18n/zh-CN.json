@@ -76,6 +76,7 @@
       "end_one": "要结束会话 {name} 吗？"
     },
     "error": {
+      "access-unchecked": "账号服务没有响应，无法确认权限，因此该请求未执行。请稍后重试。",
       "access_denied": "访问被拒绝。",
       "attach-failed-because": "无法连接到终端：{reason}",
       "bad-request": "远程服务无法读取该请求。",

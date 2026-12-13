@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use axum::Router;
 use axum::extract::{FromRequestParts, Query, RawPathParams, Request, State};
-use axum::http::{Method, StatusCode, header};
+use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::response::{IntoResponse, Json, Response};
 use axum::routing::{MethodFilter, MethodRouter};
 use bmo_console_face::ConsoleFace;
@@ -17,6 +17,8 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::account::Account;
+use crate::callers::{self, Asked};
+use crate::clients::web::Accounts;
 use crate::desktop::sidecar::Sidecar;
 use crate::settings::Settings;
 use crate::store::Store;
@@ -27,10 +29,10 @@ pub use inventory;
 /// Whom a route answers (`docs/api.md`, 「Conventions」).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reader {
-  /// The command alone, by the service's own token.
+  /// The command alone, by the service's own token, or a unit's key holding what the route asks.
   Caller,
   /// A reader of the console's screen, by the console's credential and a role the console face's guard
-  /// allows, or the command by the service's own token.
+  /// allows, the command by the service's own token, or a unit's key holding what the route asks.
   Screen,
 }
 
@@ -42,6 +44,11 @@ pub trait Route: Send + Sync + 'static {
   /// Whom it answers: a reader of the screen unless the route says otherwise.
   const READER: Reader = Reader::Screen;
 
+  /// What a unit's key is asked on the route: a `GET` of the screen reads it, every other method changes it.
+  fn asked(&self) -> Asked {
+    Asked::of(&Self::METHOD)
+  }
+
   fn answer(&self, call: Call) -> impl Future<Output = Result<Response, Refused>> + Send;
 }
 
@@ -52,6 +59,7 @@ pub trait Answers: Send + Sync {
   fn method(&self) -> Method;
   fn path(&self) -> &'static str;
   fn reader(&self) -> Reader;
+  fn asked(&self) -> Asked;
   fn answer(&self, call: Call) -> Answering<'_>;
 }
 
@@ -66,6 +74,10 @@ impl<R: Route> Answers for R {
 
   fn reader(&self) -> Reader {
     R::READER
+  }
+
+  fn asked(&self) -> Asked {
+    Route::asked(self)
   }
 
   fn answer(&self, call: Call) -> Answering<'_> {
@@ -184,6 +196,8 @@ pub struct Standing {
   pub tmux: Arc<Tmux>,
   /// The desktop sidecar the desktop's sockets are handed on to.
   pub sidecar: Arc<Sidecar>,
+  /// The account service a unit's key is asked of; none where it is named nowhere, and no key is taken.
+  pub accounts: Option<Arc<Accounts>>,
 }
 
 impl Standing {
@@ -203,7 +217,15 @@ impl Standing {
       account: Arc::new(account),
       tmux: Arc::new(tmux),
       sidecar: Arc::new(sidecar),
+      accounts: None,
     }
+  }
+
+  /// The same, taking a unit's key as the account service at `accounts` answers for it.
+  #[must_use]
+  pub fn keyed_by(mut self, accounts: Option<Arc<Accounts>>) -> Self {
+    self.accounts = accounts;
+    self
   }
 }
 
@@ -280,20 +302,33 @@ pub fn answer(status: StatusCode, body: impl Serialize) -> Response {
   (status, Json(body)).into_response()
 }
 
-/// Whether a request carries a token it may as its bearer: the service's own, or on a screen's route, where a
-/// console face stands, the console's credential. An empty token lets nobody in by it.
-fn authorized(standing: &Standing, request: &Request, console: bool) -> bool {
-  let Some(presented) = request
-    .headers()
+/// Whether a request may go on to its route: the service's own token as its bearer, or on a screen's route, where
+/// a console face stands, the console's credential, or else a unit's key that holds what the route asks. An empty
+/// token lets nobody in by it.
+async fn admitted(
+  standing: &Standing,
+  headers: &HeaderMap,
+  console: bool,
+  asked: Asked,
+) -> Result<(), Refused> {
+  let unauthorized = || Refused::new(StatusCode::UNAUTHORIZED, UNAUTHORIZED, "a missing or wrong token");
+  let presented = headers
     .get(header::AUTHORIZATION)
     .and_then(|value| value.to_str().ok())
     .and_then(|value| value.strip_prefix("Bearer "))
-  else {
-    return false;
-  };
-  let taken = |expected: &str| !expected.is_empty() && presented == expected;
+    .filter(|presented| !presented.is_empty())
+    .ok_or_else(unauthorized)?;
+  let settings = &standing.settings;
+  let is = |expected: &str| !expected.is_empty() && presented == expected;
 
-  taken(&standing.settings.server.token) || (console && taken(&standing.settings.console.token))
+  if is(&settings.server.token) || (console && is(&settings.console.token)) {
+    Ok(())
+  } else if is(&settings.console.token) {
+    // The console's credential is no unit's key.
+    Err(unauthorized())
+  } else {
+    callers::admit(standing.accounts.as_deref(), asked, presented, headers).await
+  }
 }
 
 /// What a request to a path no route or socket claims is answered, before anything else is asked of it.
@@ -327,9 +362,10 @@ pub fn router(standing: Standing, face: Option<ConsoleFace>) -> Result<Router, V
     };
     let screen = route.reader() == Reader::Screen;
     let handler = move |State(standing): State<Arc<Standing>>, request: Request| async move {
-      if !authorized(&standing, &request, console && screen) {
-        return Refused::new(StatusCode::UNAUTHORIZED, UNAUTHORIZED, "a missing or wrong token")
-          .into_response();
+      let headers = request.headers().clone();
+
+      if let Err(refused) = admitted(&standing, &headers, console && screen, route.asked()).await {
+        return refused.into_response();
       }
 
       route

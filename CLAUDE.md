@@ -23,13 +23,14 @@ structure (archive document #301, 「원칙」).
 
 ## Boundaries
 
-- **No other unit is called.** The console in front of the service checks the sign-in and the `Origin`; the
-  service checks its bearer token and listens on a loopback address (`docs/api.md`, 「Who checks what」).
-  Every other unit is reached through its API, never through its code, its tables or its files.
+- **Of the other units the account service alone is called,** to judge a unit's key and to declare what the
+  design allows (`docs/api.md`, 「Units」). The console in front of the service checks the sign-in and the
+  `Origin`; the service checks its bearer and listens on a loopback address (`docs/api.md`, 「Who checks
+  what」). A unit is reached through its API, never through its code, its tables or its files.
 - **A client of another service is one module named for that service** under `src/clients/`, holding only
   the calls this repository makes, so it can be swapped for that service's own client.
 - **Dependencies:** crates from the registry pinned in `Cargo.toml`, and among other repositories only the
-  base libraries `bmo-app-transport`, `bmo-chat`, `bmo-chat-client`, `bmo-console-face`, `bmo-ui` and
+  base libraries `bmo-app-transport`, `bmo-chain`, `bmo-chat`, `bmo-chat-client`, `bmo-console-face`, `bmo-ui` and
   `bmo-markup`. A call that does reach another unit travels over HTTP on the road the transport gives it.
 - **The plumbing knows no route.** A route or a socket registers itself beside its own answer; adding one
   changes no file but its own.
