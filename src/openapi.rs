@@ -176,7 +176,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       path: CONSOLE_MANIFEST_ROUTE,
       id: "readConsoleManifest",
       tag: "console",
-      summary: "The console face's manifest, by bmo-ui's console plugin contract, to the console's credential alone.",
+      summary: "The console face's manifest, by bmo-ui's console plugin contract, to the console's credential or key.",
       parameters: Vec::new(),
       body: None,
       answers: vec![(200, Some(json!({ "application/json": { "schema": { "type": "object" } } })))],
@@ -189,7 +189,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       id: "readConsoleFile",
       tag: "console",
       summary: "A file of the console bundle at the path the manifest names: the words to the console's credential \
-        alone, the module, the stylesheet and every other file to it with the manifest's role.",
+        or key with any role, the module, the stylesheet and every other file to it with the manifest's role.",
       parameters: vec![path_parameter(
         "file",
         "The file's path under `/console/`, as the manifest or the module names it, slashes included.",

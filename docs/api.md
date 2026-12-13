@@ -436,8 +436,9 @@ bmo-web's console attaches the screen and relays it as the contract states a con
 `docs/console-bundles.md`, 「What a console owes」) and its own boundary states it (bmo-web's
 `docs/boundary.md`); this repository holds none of it. What this service relies on beyond the contract:
 
-- **It reaches the service** at the address `REMOTE_ADDRESS` names with the credential `REMOTE_TOKEN` names,
-  the one this service's `console.token` holds, never the service's own token.
+- **It reaches the service** at the address `REMOTE_ADDRESS` names under its own key, and where that is
+  refused with the credential `REMOTE_TOKEN` names, the one this service's `console.token` holds, never the
+  service's own token.
 - **It guards the upgrades:** an upgrade under `/api/remote/` with no sign-in is refused 401, and one whose
   `Origin` is not the host it was sent to, or the forwarded host behind the proxy, 403, before anything is
   handed on (「Who checks what」).

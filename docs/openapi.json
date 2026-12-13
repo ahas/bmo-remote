@@ -247,13 +247,13 @@
                 }
               }
             },
-            "description": "The console face's manifest, by bmo-ui's console plugin contract, to the console's credential alone."
+            "description": "The console face's manifest, by bmo-ui's console plugin contract, to the console's credential or key."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "The console face's manifest, by bmo-ui's console plugin contract, to the console's credential alone.",
+        "summary": "The console face's manifest, by bmo-ui's console plugin contract, to the console's credential or key.",
         "tags": [
           "console"
         ],
@@ -296,13 +296,13 @@
                 }
               }
             },
-            "description": "A file of the console bundle at the path the manifest names: the words to the console's credential alone, the module, the stylesheet and every other file to it with the manifest's role."
+            "description": "A file of the console bundle at the path the manifest names: the words to the console's credential or key with any role, the module, the stylesheet and every other file to it with the manifest's role."
           },
           "default": {
             "$ref": "#/components/responses/Error"
           }
         },
-        "summary": "A file of the console bundle at the path the manifest names: the words to the console's credential alone, the module, the stylesheet and every other file to it with the manifest's role.",
+        "summary": "A file of the console bundle at the path the manifest names: the words to the console's credential or key with any role, the module, the stylesheet and every other file to it with the manifest's role.",
         "tags": [
           "console"
         ],

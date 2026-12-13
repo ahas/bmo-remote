@@ -41,7 +41,7 @@ pub const VERSION: &str = match option_env!("BMO_VERSION") {
 /// Opens the store, reads the account, reads the environment a terminal client is handed, stands the console
 /// face and starts the desktop sidecar, then answers the routes on the settings' address until the process is
 /// told to stop. A console face that cannot stand leaves the console's credential taken nowhere and every other
-/// route answered to the service's own token.
+/// route answered to the service's own token and to a unit's key.
 pub async fn serve(settings: Settings) -> Result<(), String> {
   let store = Store::open(&settings.store.path).await.map_err(|why| why.to_string())?;
   let account = Account::current()?;

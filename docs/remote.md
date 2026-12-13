@@ -642,9 +642,9 @@ moment of connecting rather than as a failure to press past.
   `Origin` is not the host it was sent to — or the forwarded host behind the proxy — so another site cannot
   open a shell with a signed-in user's cookie. The console then hands the request on to this service, the
   upgrade included (`docs/api.md`, 「What the console does」).
-- **This service answers the console and its own command alone.** It listens on a loopback address and
-  takes every route with a bearer token of its settings: the console's credential, or the service's own token
-  the command presents (`docs/api.md`, 「Conventions」).
+- **This service answers the console, its own command and the units the account service allows.** It listens
+  on a loopback address and takes every route with a bearer: the console's credential, the service's own token
+  the command presents, or a unit's own key (`docs/api.md`, 「Conventions」).
 - **The administrator's alone.** The console sets the signed-in reader's role on everything it hands on, and
   this service refuses every route the screen uses, sockets included, to a call with the console's credential
   whose role is not the administrator's (`docs/api.md`, 「Conventions」), whatever the console offers in its

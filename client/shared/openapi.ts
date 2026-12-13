@@ -28,7 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** The console face's manifest, by bmo-ui's console plugin contract, to the console's credential alone. */
+        /** The console face's manifest, by bmo-ui's console plugin contract, to the console's credential or key. */
         get: operations["readConsoleManifest"];
         put?: never;
         post?: never;
@@ -45,7 +45,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A file of the console bundle at the path the manifest names: the words to the console's credential alone, the module, the stylesheet and every other file to it with the manifest's role. */
+        /** A file of the console bundle at the path the manifest names: the words to the console's credential or key with any role, the module, the stylesheet and every other file to it with the manifest's role. */
         get: operations["readConsoleFile"];
         put?: never;
         post?: never;
@@ -318,7 +318,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The console face's manifest, by bmo-ui's console plugin contract, to the console's credential alone. */
+            /** @description The console face's manifest, by bmo-ui's console plugin contract, to the console's credential or key. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -342,7 +342,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description A file of the console bundle at the path the manifest names: the words to the console's credential alone, the module, the stylesheet and every other file to it with the manifest's role. */
+            /** @description A file of the console bundle at the path the manifest names: the words to the console's credential or key with any role, the module, the stylesheet and every other file to it with the manifest's role. */
             200: {
                 headers: {
                     [name: string]: unknown;

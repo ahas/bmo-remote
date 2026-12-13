@@ -170,7 +170,7 @@ async fn each_credential_is_taken_where_the_service_takes_it() {
   assert_eq!(status(&module, Some(CONSOLE), None).await, 403);
   assert_eq!(status(&module, Some(CONSOLE), Some("administrator")).await, 200);
 
-  // The health: the service's own token alone.
+  // The health refuses the console's credential.
   assert_eq!(status("/health", Some(CONSOLE), None).await, 401);
   assert_eq!(status("/health", Some(TOKEN), None).await, 200);
 }
