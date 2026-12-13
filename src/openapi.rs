@@ -126,7 +126,7 @@ fn owner_role() -> Value {
     "in": "header",
     "required": false,
     "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the \
-      console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+      console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
     "schema": { "type": "string" },
   })
 }

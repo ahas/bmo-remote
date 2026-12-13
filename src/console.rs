@@ -1,6 +1,6 @@
 //! The console face the service serves (`docs/api.md`, 「The console face」), through bmo-chat's
 //! `bmo-console-face`: the remote screen's declaration of the manifest fields it decides, over the bundle
-//! build's folder, guarded by the console's credential.
+//! build's folder, guarded by the console's credential or its key.
 
 use std::path::Path;
 use std::sync::Arc;

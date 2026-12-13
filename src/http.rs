@@ -122,7 +122,7 @@ pub fn route_faults() -> Vec<String> {
 
 /// The code of a failure a route did not expect.
 pub const FAILED: &str = "failed";
-/// The code of a missing or wrong token.
+/// The code of a missing or wrong bearer.
 pub const UNAUTHORIZED: &str = "unauthorized";
 /// The code of a path no route or socket claims.
 pub const NO_ROUTE: &str = "no-route";
@@ -311,7 +311,7 @@ async fn admitted(
   console: bool,
   asked: Asked,
 ) -> Result<(), Refused> {
-  let unauthorized = || Refused::new(StatusCode::UNAUTHORIZED, UNAUTHORIZED, "a missing or wrong token");
+  let unauthorized = || Refused::new(StatusCode::UNAUTHORIZED, UNAUTHORIZED, "a missing or wrong bearer");
   let presented = headers
     .get(header::AUTHORIZATION)
     .and_then(|value| value.to_str().ok())

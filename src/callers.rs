@@ -51,7 +51,7 @@ pub async fn admit(
   headers: &HeaderMap,
 ) -> Result<(), Refused> {
   let Some(accounts) = accounts else {
-    return Err(Refused::new(StatusCode::UNAUTHORIZED, UNAUTHORIZED, "a missing or wrong token"));
+    return Err(Refused::new(StatusCode::UNAUTHORIZED, UNAUTHORIZED, "a missing or wrong bearer"));
   };
   let person = match asked.personal {
     true => Some(person(headers)?),

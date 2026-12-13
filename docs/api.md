@@ -18,7 +18,7 @@ follows the version rule (「Versions」).
   - The console face's routes take the console's credential or the console's key (「The console face」).
   - The health takes the service's own token, or the key of a unit holding its relation.
   - Every route the screen uses, the account, the terminal routes and the sockets, takes either. A call
-    carrying the console's credential is held to the manifest's role as bmo-ui's console plugin contract
+    carrying the console's credential or its key is held to the manifest's role as bmo-ui's console plugin contract
     states it (bmo-ui's `docs/console-bundles.md`, 「Roles and the owner key」), through the console face's
     guard; one carrying the service's own token is the command's and is held to nothing more.
   - **Both are installer tokens,** `remote.service` and `remote.console`, minted as `sk-bmo-` and 64 random
@@ -246,7 +246,7 @@ paths from the bundle's folder, and refuses at start a manifest the contract ref
     with, so a console that parts its sidebar draws its entry there;
   - a WebSocket, for the terminal socket and the desktop sockets; no event stream, and no notice kinds.
 - **Where no face stands,** with no console credential set or a bundle folder the face cannot read, the
-  service still answers every other route to its own token, and says why on its standard error at start; the
+  service still answers every other route to its own token and to a unit's key, and says why on its standard error at start; the
   console's credential is then taken nowhere, and the console leaves the screen out as a service whose
   manifest does not answer.
 

@@ -177,7 +177,7 @@
     `desktop-sidecar/`, which the service starts beside itself and hands the desktop's three sockets on to
     over the loopback address (`docs/api.md`, 「The desktop sidecar」). The relay, the pointer's reader, the
     typist, the input method's reader and the focus watcher are all the sidecar's; the service takes the
-    upgrades behind its token and carries their frames.
+    upgrades behind its bearer check and carries their frames.
 - **The split is Guacamole's:** a server-side relay, a browser-side display, and an input layer that turns
   pointer and keys into protocol events. Guacamole's daemon and its protocol are not used; the RDP stack
   runs in the browser.
@@ -627,7 +627,7 @@ moment of connecting rather than as a failure to press past.
 
 - **Each socket is a route of the service's own router,** beside the HTTP routes, and says which path is its
   own: the terminal socket, the desktop socket, and the desktop's pointer and keys sockets.
-- **The desktop's three sockets are handed on.** Each takes its upgrade behind the token, opens the same path
+- **The desktop's three sockets are handed on.** Each takes its upgrade behind the bearer check, opens the same path
   with the same query on the desktop sidecar, and carries frames both ways until either side closes
   (`docs/api.md`, 「The desktop sidecar」). In the sidecar each socket says which path is its own, and a
   path none claims is refused.
@@ -647,7 +647,7 @@ moment of connecting rather than as a failure to press past.
   the command presents, or a unit's own key (`docs/api.md`, 「Conventions」).
 - **The administrator's alone.** The console sets the signed-in reader's role on everything it hands on, and
   this service refuses every route the screen uses, sockets included, to a call with the console's credential
-  whose role is not the administrator's (`docs/api.md`, 「Conventions」), whatever the console offers in its
+  or key whose role is not the administrator's (`docs/api.md`, 「Conventions」), whatever the console offers in its
   menu.
 - **Nothing to aim.** No route takes a host, a port, a command or a socket name. The terminal target is the
   socket the settings name and the desktop target is the loopback RDP port.

@@ -200,7 +200,7 @@
         "operationId": "readAccount",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -318,7 +318,7 @@
         "operationId": "readDesktopKeys",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -351,7 +351,7 @@
         "operationId": "readDesktopPointer",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -384,7 +384,7 @@
         "operationId": "relayDesktop",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -446,7 +446,7 @@
         "operationId": "listTerminals",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -516,7 +516,7 @@
         "operationId": "createTerminal",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -568,7 +568,7 @@
         "operationId": "endTerminal",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -610,7 +610,7 @@
         "operationId": "readTerminal",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -659,7 +659,7 @@
         "operationId": "renameTerminal",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -721,7 +721,7 @@
         "operationId": "pasteTerminal",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,
@@ -783,7 +783,7 @@
         "operationId": "attachTerminal",
         "parameters": [
           {
-            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none.",
+            "description": "The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none.",
             "in": "header",
             "name": "Owner-Role",
             "required": false,

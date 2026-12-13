@@ -32,6 +32,6 @@ object = "remote/health:root"
 why = "The testbed probes the unit's health."
 
 # no relation: the command (`health`) and the deployment's health run on this machine and use the service's own
-#   token.
+#   token, and the deployment's console probe takes it and the console's credential from `console-reach`.
 # no relation: the desktop sidecar is this service's own process on the loopback and takes a token made at each
 #   start.

@@ -9,7 +9,7 @@ use crate::http::{Call, Reader, Refused, Route, answer};
 use crate::settings::Settings;
 use crate::wire::Health as HealthAnswer;
 
-/// Whether the store is open and the service answers, to any caller with the token. A service that answers
+/// Whether the store is open and the service answers, to any caller the service lets in. A service that answers
 /// has its store: it opens it before it answers anything.
 pub struct Health;
 

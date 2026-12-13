@@ -289,7 +289,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path?: never;
@@ -360,7 +360,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path?: never;
@@ -382,7 +382,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path?: never;
@@ -404,7 +404,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path?: never;
@@ -452,7 +452,7 @@ export interface operations {
                 limit?: number | null;
             };
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path?: never;
@@ -476,7 +476,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path?: never;
@@ -504,7 +504,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path: {
@@ -531,7 +531,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path: {
@@ -556,7 +556,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path: {
@@ -587,7 +587,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path: {
@@ -618,7 +618,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; the command's own token needs none. */
+                /** @description The reader's role, as bmo-ui's console plugin contract names it, which a call with the console's credential carries and which must allow the manifest's role; a call under the console's key carries it too, and the command's own token needs none. */
                 "Owner-Role"?: string;
             };
             path: {
