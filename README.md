@@ -5,8 +5,9 @@
 The console's remote access as one service with its own API: terminal sessions on the machine it runs on,
 held by a tmux server of their own, and that machine's desktop, reached through GNOME's remote login over RDP
 by a relay the browser's IronRDP client speaks RDCleanPath to. Its own command, `bmo-remote node
-remote-desktop`, tells and sets which port the relay dials. It calls no other unit; the console in front of it
-hands the remote screen's requests on, as `docs/api.md` states.
+remote-desktop`, tells and sets which port the relay dials. Of the other units it calls the
+account service alone, to judge a unit's key; the console in front of it hands the remote screen's requests
+on, as `docs/api.md` states.
 
 ## Tests
 
@@ -18,7 +19,8 @@ with it, `tests/pastes.rs`; and the console face, `tests/console.rs`: the manife
 bmo-ui's own reading on the release the client vendors, the service's declaration and credentials wired to
 bmo-chat's console face, the console's credential and the reader's role asked where the screen needs them, and
 the service's own token refused on the face and taken on the screen's routes. The face's own rules are its
-crate's tests'. They run with `cargo test`; the manifest's reading runs bun on the vendored release file.
+crate's tests'. What a unit's key reaches stands in `tests/keys.rs`, what the service declares in
+`tests/declared.rs`, and how its calls of the account service carry the key in `tests/retry.rs`. They run with `cargo test`; the manifest's reading runs bun on the vendored release file.
 A test that writes files writes them in a folder of its own under the system's temporary folder, and a test
 that starts a tmux server starts it on a socket of its own; both are taken down when the test ends, whether it
 passes or panics.
