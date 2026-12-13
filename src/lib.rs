@@ -4,8 +4,10 @@
 
 pub mod account;
 pub mod client;
+pub mod clients;
 pub mod command;
 pub mod console;
+pub mod declared;
 pub mod desktop;
 pub mod health;
 pub mod http;
@@ -17,10 +19,12 @@ pub mod terminal;
 pub mod wire;
 
 use std::io;
+use std::sync::Arc;
 
 use tokio::net::TcpListener;
 
 use crate::account::Account;
+use crate::clients::web::Accounts;
 use crate::desktop::sidecar::Sidecar;
 use crate::http::Standing;
 use crate::settings::Settings;
@@ -59,11 +63,32 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
     .await
     .map_err(|why| format!("{listen} could not be listened on: {why}"))?;
 
+  if let Some(accounts) = accounts() {
+    tokio::spawn(declared::keep_declared(accounts, declared::PAUSE));
+  }
+
   // Both roads answer this router: the address configured, and the machine's socket beside its port.
   bmo_app_transport::serving(listener, router)
     .with_graceful_shutdown(stopped(terminate))
     .await
     .map_err(|why: io::Error| why.to_string())
+}
+
+/// The account service the data root names, or none where it names none, said once: the service then declares
+/// nothing.
+fn accounts() -> Option<Arc<Accounts>> {
+  let root = declared::data_root(std::env::var_os("BMO_DATA_DIR"), std::env::var_os("HOME"));
+  let read = root
+    .ok_or_else(|| "neither BMO_DATA_DIR nor HOME is set".to_owned())
+    .and_then(|root| Accounts::read(&root));
+
+  match read {
+    Ok(accounts) => Some(Arc::new(accounts)),
+    Err(why) => {
+      eprintln!("bmo-remote: the relations are not declared: {why}");
+      None
+    }
+  }
 }
 
 /// Resolves once the process is told to stop: an interrupt, or the service manager's terminate.

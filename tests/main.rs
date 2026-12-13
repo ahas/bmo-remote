@@ -2,9 +2,11 @@
 //! module of it, sharing the process.
 
 mod console;
+mod declared;
 mod import;
 mod pastes;
 mod refusals;
 mod road;
 mod scratch;
 mod sidecar;
+mod support;

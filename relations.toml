@@ -1,0 +1,37 @@
+# What this unit's own design allows, declared to the account service under the unit's key every time it starts
+# (docs/api.md, 「Units」). Each line's object stands in this unit's own namespace. A call under a key is judged on
+# `remote/screen:*` (every route and socket of the screen) for the person `Owner-Key` names, on `remote/health:root`
+# (the health) and on the console's own standing. No person holds a line of their own here: the screens reach this
+# machine's terminals and desktop, so the account service answers a person's right for a platform administrator
+# alone.
+
+# The console acts for the signed-in person and relays the screen's calls and sockets.
+[[relation]]
+subject = "service:web"
+relation = "act_for"
+object = "remote/user:*"
+why = "The console relays the screen's calls and sockets for the signed-in person."
+
+[[relation]]
+subject = "service:web"
+relation = "editor"
+object = "remote/screen:*"
+why = "The console opens, types into and ends terminals and connects the desktop for the person."
+
+[[relation]]
+subject = "service:web"
+relation = "editor"
+object = "remote/console:root"
+why = "The console is the unit whose screens the console face guards; no other unit holds this."
+
+# The deployment's health probe.
+[[relation]]
+subject = "service:testbed"
+relation = "viewer"
+object = "remote/health:root"
+why = "The testbed probes the unit's health."
+
+# no relation: the command (`health`) and the deployment's health run on this machine and use the service's own
+#   token.
+# no relation: the desktop sidecar is this service's own process on the loopback and takes a token made at each
+#   start.

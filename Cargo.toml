@@ -25,6 +25,8 @@ axum = { version = "0.8.9", features = ["macros", "multipart", "ws"] }
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport", features = ["serve"] }
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console plugin contract.
 bmo-console-face = { path = "../../base/chat/console-face" }
+# The unit's own key and the relations it declares to the account service.
+bmo-chain = { path = "../../base/chat/chain" }
 # A new pointer shape's pixels, in base64 for the page.
 base64 = "0.22.1"
 clap = { version = "4.6.7", features = ["derive"] }
