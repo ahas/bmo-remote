@@ -126,9 +126,9 @@ async fn the_health_and_the_face_open_to_the_key_holding_them() {
   assert_eq!(status("/health", CONSOLE).await, 401);
 
   assert_eq!(status("/console-manifest", &key_of("web")).await, 200);
-  assert_eq!(status("/console-manifest", &key_of("other")).await, 403);
+  assert_eq!(status("/console-manifest", &key_of("other")).await, 401);
   // The face takes a bearer that is not its credential for a unit's key, and the service's token is none.
-  assert_eq!(status("/console-manifest", TOKEN).await, 403);
+  assert_eq!(status("/console-manifest", TOKEN).await, 401);
 }
 
 #[tokio::test]
