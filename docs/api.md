@@ -269,7 +269,8 @@ reading the types of `docs/openapi.json`, which the crate also generates, with t
 command reaches the service through it, and any other Rust caller may. The console face is a console's to
 read, and the client has no method for it. The console plugin bundle carries the TypeScript client generated
 from the same document, `client/shared/openapi.ts`, and calls through bmo-ui's `relay` module; a socket is
-opened by the page itself, with the console's credential the console adds when it relays the upgrade.
+opened by the page itself, and the console adds its key, or this service's `console.token` where the key is
+refused, as it relays the upgrade.
 
 ## The OpenAPI document
 
