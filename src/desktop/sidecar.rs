@@ -1,6 +1,6 @@
 //! The desktop sidecar (`docs/api.md`, 「The desktop sidecar」): the bun process of this repository's own that
 //! answers the desktop's three sockets, kept running beside the service, and the sockets that take the
-//! browser's upgrades behind the token and hand them on to it frame for frame.
+//! browser's upgrades behind the service's own door and hand them on to it frame for frame.
 
 use std::net::SocketAddr;
 use std::process::Stdio;
