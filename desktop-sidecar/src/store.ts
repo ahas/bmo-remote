@@ -21,7 +21,7 @@ function locked(error: unknown): boolean {
 }
 
 export function useStoreSql(): StoreSql {
-  opened ??= new Database(storePath(), { create: false });
+  opened ??= new Database(storePath(), { readonly: true });
 
   const database = opened;
 
