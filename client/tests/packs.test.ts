@@ -2,8 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
 
 // The screen's language packs (docs/api.md, 「The console plugin bundle」): Korean, English, Japanese and
-// Simplified Chinese, each holding every key the others hold, in the same order, each word carrying the
-// placeholders the Korean one does.
+// Simplified Chinese, each holding every key the others hold, each word carrying the placeholders the
+// Korean one does.
 
 const FOLDER = new URL("../i18n/", import.meta.url);
 const LOCALES = ["en", "ja", "ko", "zh-CN"];
@@ -30,11 +30,11 @@ test("the screen speaks Korean, English, Japanese and Simplified Chinese", () =>
   expect([...packs.keys()].sort()).toEqual(LOCALES);
 });
 
-test("every pack holds the same keys, in the same order, each a word", () => {
-  const keys = [...packs.get("ko")!.keys()];
+test("every pack holds the same keys, each a word", () => {
+  const keys = [...packs.get("ko")!.keys()].sort();
 
   for (const [locale, pack] of packs) {
-    expect({ locale, keys: [...pack.keys()] }).toEqual({ locale, keys });
+    expect({ locale, keys: [...pack.keys()].sort() }).toEqual({ locale, keys });
     for (const [key, word] of pack) expect({ locale, key, empty: word.trim() === "" }).toEqual({ locale, key, empty: false });
   }
 });

@@ -1,5 +1,5 @@
 {
-  "client/app/domain/remote/desktop-input.ts": 3,
+  "client/app/domain/remote/desktop-keyboard.ts": 3,
   "client/app/domain/remote/terminal-ime.ts": 11,
   "desktop-sidecar/src/rdp-hangul.ts": 2,
   "desktop-sidecar/src/rdp-typist.ts": 2,

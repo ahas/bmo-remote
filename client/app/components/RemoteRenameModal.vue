@@ -17,7 +17,6 @@ import { failureText } from "../domain/remote/refusals";
 import { remoteCall } from "../domain/remote/service";
 
 import type { components } from "../../shared/openapi";
-import type { RemoteTerminalInfo } from "../../shared/remote";
 
 type Wire = components["schemas"];
 
@@ -31,7 +30,7 @@ const { t } = useI18n();
 const NAME_MAX = 80;
 
 const props = defineProps<Props>();
-const emit = defineEmits<{ renamed: [terminal: RemoteTerminalInfo] }>();
+const emit = defineEmits<{ renamed: [terminal: Wire["Terminal"]] }>();
 const open = defineModel<boolean>("open", { default: false });
 
 const name = ref("");

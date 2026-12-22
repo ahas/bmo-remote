@@ -90,16 +90,13 @@ function isPlainPaste(event: KeyboardEvent): boolean {
 
 export interface TerminalClipboardOptions {
   host: HTMLElement;
-  // Copy a selection as soon as it is made.
-  copyOnSelect?: boolean;
-  pasteEnabled?: boolean;
   // Keeps a pasted picture where the program in the terminal can open it, and answers the file's path there, or
-  // null where it could not be kept. Without it a picture is not looked for.
-  keepPicture?: (picture: Blob) => Promise<string | null>;
+  // null where it could not be kept.
+  keepPicture: (picture: Blob) => Promise<string | null>;
 }
 
 export function attachTerminalClipboard(term: Terminal, options: TerminalClipboardOptions): () => void {
-  const { host, copyOnSelect = true, pasteEnabled = true, keepPicture } = options;
+  const { host, keepPicture } = options;
 
   // Text the clipboard refused for want of a gesture, tried again on the next press.
   let deferred: string | null = null;
@@ -169,8 +166,6 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   }
 
   function onMouseUp(): void {
-    if (!copyOnSelect) return;
-
     // xterm settles the selection on the document's mouseup, so this waits one tick.
     setTimeout(() => {
       if (term.hasSelection()) copySelection();
@@ -179,15 +174,13 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
 
   // A picture kept on the terminal's machine arrives as its path, pasted as words.
   async function pastePicture(picture: Blob): Promise<void> {
-    const path = await keepPicture?.(picture).catch(() => null);
+    const path = await keepPicture(picture).catch(() => null);
 
     if (path) term.paste(pastedPath(path));
   }
 
   // The browser's own paste, taken before xterm where it holds a picture; a paste of words is xterm's as before.
   function onPaste(event: ClipboardEvent): void {
-    if (!pasteEnabled || keepPicture === undefined) return;
-
     const picture = pastedPicture(event.clipboardData?.items);
 
     if (picture === null) return;
@@ -221,7 +214,7 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   function onKeyEvent(event: KeyboardEvent): boolean {
     if (event.type !== "keydown") return true;
 
-    if (pasteEnabled && keepPicture !== undefined && isPlainPaste(event) && typeof navigator.clipboard?.read === "function") {
+    if (isPlainPaste(event) && typeof navigator.clipboard?.read === "function") {
       event.preventDefault();
       void pasteFromClipboard();
       return false;
@@ -233,7 +226,7 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
       return false;
     }
 
-    if (pasteEnabled && isPasteShortcut(event)) {
+    if (isPasteShortcut(event)) {
       // No preventDefault: the browser raises its own paste on the textarea and xterm takes it.
       // Returning false only stops xterm sending the key itself (Ctrl+V as \x16).
       return false;

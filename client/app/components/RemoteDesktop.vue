@@ -49,12 +49,14 @@
 </template>
 
 <script setup lang="ts">
-import { holdHistoryButtons, attachDesktopTouch, createDesktopView } from "../domain/remote/desktop-input";
+import { holdHistoryButtons } from "../domain/remote/desktop-mouse";
+import { attachDesktopTouch } from "../domain/remote/desktop-touch";
+import { createDesktopView } from "../domain/remote/desktop-view";
 import { useRemoteDesktop } from "../domain/remote/desktop-hub";
 import { remoteCall } from "../domain/remote/service";
 
 import type { components } from "../../shared/openapi";
-import type { DesktopView } from "../domain/remote/desktop-input";
+import type { DesktopView } from "../domain/remote/desktop-view";
 
 type Wire = components["schemas"];
 

@@ -1,12 +1,13 @@
 // The remote screen's desktop (docs/remote.md, 「The desktop」): one RDP connection for the whole
 // app, drawn by IronRDP's web component. This module holds its state outside any component and
 // imports what it uses rather than leaning on Nuxt's auto-imports.
-import { readonly, ref, shallowRef } from "vue";
+import { readonly, ref } from "vue";
 
 import { REMOTE_DESKTOP_QUALITIES } from "../../../shared/remote";
 
 import { TOUCH_QUERY } from "bmo-ui/app/domain/prompt";
-import { attachDesktopKeyboard, componentTyping, holdHoverFocus } from "./desktop-input";
+import { attachDesktopKeyboard, componentTyping } from "./desktop-keyboard";
+import { holdHoverFocus } from "./desktop-mouse";
 import { canvasRasterise, createPointerShapes, pointerChannelId, readPointerMessage } from "./desktop-pointer";
 import { remoteSocketUrl } from "./service";
 import { WAKE_POLICY, keepTrying, redialsFall, retryable } from "./desktop-wake";
@@ -14,7 +15,8 @@ import { WAKE_POLICY, keepTrying, redialsFall, retryable } from "./desktop-wake"
 import type { RemoteDesktopQuality } from "../../../shared/remote";
 import type { Translate } from "bmo-ui/shared/wording";
 import type { IronError, NewSessionInfo, UserInteraction } from "@devolutions/iron-remote-desktop";
-import type { DesktopKeyboard, DesktopTouchMode, DesktopTyping } from "./desktop-input";
+import type { DesktopKeyboard, DesktopTyping } from "./desktop-keyboard";
+import type { DesktopTouchMode } from "./desktop-touch";
 import type { WakeProgress } from "./desktop-wake";
 
 // "away" is a connection given up because another window of the console took the desktop; "waking" is a
@@ -125,7 +127,6 @@ let wakeTimer: ReturnType<typeof setTimeout> | undefined;
 let wakeTicker: ReturnType<typeof setInterval> | undefined;
 // Ends the wait in hand, saying whether the next try goes ahead.
 let wakeRelease: ((go: boolean) => void) | null = null;
-const desktopSize = shallowRef<{ width: number; height: number } | null>(null);
 // Typed for this visit only; never written anywhere.
 const password = ref("");
 const keyboardOpen = ref(false);
@@ -197,7 +198,6 @@ export function useRemoteDesktop() {
     status: readonly(status),
     lastError: readonly(lastError),
     waking: readonly(waking),
-    desktopSize: readonly(desktopSize),
     password,
     keyboardOpen: readonly(keyboardOpen),
     showKeyboard,
@@ -206,8 +206,7 @@ export function useRemoteDesktop() {
     mount,
     unmount,
     reveal,
-    canvas,
-    interaction: () => ui
+    canvas
   };
 }
 
@@ -472,15 +471,15 @@ function setSettings(next: Partial<DesktopSettings>): void {
   if (settings.value.size !== before.size || settings.value.quality !== before.quality) reconnect();
 }
 
-// Connects again with the settings as they now are. The desktop is never resized under a
-// connection: the client keeps drawing into a picture of the size it connected at and panics on the
-// first frame beyond it (docs/remote.md, 「Connection settings」).
 /** Connects again at the size the place now stands at. */
 function fitSize(): void {
   sizeStale.value = false;
   reconnect();
 }
 
+// Connects again with the settings as they now are. The desktop is never resized under a
+// connection: the client keeps drawing into a picture of the size it connected at and panics on the
+// first frame beyond it (docs/remote.md, 「Connection settings」).
 function reconnect(): void {
   if (lastOptions === null || (status.value !== "connected" && status.value !== "connecting" && status.value !== "waking")) return;
 
@@ -582,7 +581,6 @@ async function connect(options: ConnectOptions): Promise<void> {
 
   status.value = "connected";
   channel?.postMessage({ type: "taken", from: WINDOW_ID });
-  desktopSize.value = session.initialDesktopSize;
   interaction.setVisibility(true);
   reveal();
 
@@ -748,9 +746,4 @@ function followFocus(editable: boolean): void {
 // The component's drawing surface, where pointer events are read.
 function canvas(): HTMLCanvasElement | null {
   return element?.shadowRoot?.querySelector("canvas") ?? null;
-}
-
-// The component's shadow root, where an element must stand for its key handling to listen.
-export function desktopShadowRoot(): ShadowRoot | null {
-  return element?.shadowRoot ?? null;
 }

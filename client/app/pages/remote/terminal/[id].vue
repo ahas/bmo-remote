@@ -17,7 +17,6 @@ import { remoteCall } from "../../../domain/remote/service";
 import { sessionName } from "../../../domain/remote/terminal-hub";
 
 import type { components } from "../../../../shared/openapi";
-import type { RemoteTerminalInfo } from "../../../../shared/remote";
 
 type Wire = components["schemas"];
 
@@ -27,7 +26,7 @@ definePageMeta({ layout: false });
 const route = useRoute();
 const id = computed(() => String(route.params.id ?? ""));
 const valid = computed(() => isRemoteTab(id.value) && isTerminalTab(id.value));
-const session = ref<RemoteTerminalInfo | null>(null);
+const session = ref<Wire["Terminal"] | null>(null);
 const endedHere = ref(false);
 const label = computed(() => (session.value ? sessionName(session.value) : id.value));
 

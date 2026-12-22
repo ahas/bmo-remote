@@ -86,7 +86,6 @@ import { remoteCall } from "../../domain/remote/service";
 import { viewActions } from "../../domain/remote/view-actions";
 
 import type { components } from "../../../shared/openapi";
-import type { RemoteTerminalInfo } from "../../../shared/remote";
 import type { QuestionAsked } from "bmo-ui/app/domain/question";
 import type { BarAction, BarMenuItem, BarTab } from "bmo-ui/app/domain/tabs";
 import type { RemoteTabs } from "../../domain/remote/sessions";
@@ -103,7 +102,7 @@ const desktop = useRemoteDesktop();
 // The tabs are the account's, kept on the server; the server draws the screen with none and the
 // page takes them over.
 const state = ref<RemoteTabs>(NO_TABS);
-const sessions = ref(new Map<string, RemoteTerminalInfo>());
+const sessions = ref(new Map<string, Wire["Terminal"]>());
 const creating = ref(false);
 // What failed on the last terminal opened, beside what failed on the last read of the list; the line over the tabs
 // says the one standing.
@@ -264,7 +263,7 @@ async function askClose(ids: string[]): Promise<void> {
   }
 }
 
-function remember(session: RemoteTerminalInfo): void {
+function remember(session: Wire["Terminal"]): void {
   const next = new Map(sessions.value);
 
   next.set(session.id, session);

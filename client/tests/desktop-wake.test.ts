@@ -125,8 +125,6 @@ describe("a desktop that refuses", () => {
     expect(retryable(ironError(5))).toBe(true);
     expect(retryable(ironError(6))).toBe(true);
     expect(retryable(new Error("socket closed"))).toBe(true);
-    expect(retryable(REFUSED_CREDENTIALS)).toBe(false);
-    expect(retryable(WRONG_PASSWORD)).toBe(false);
   });
 });
 

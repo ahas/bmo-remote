@@ -1,6 +1,6 @@
 // The remote screen's terminals (docs/remote.md, 「The terminal interface」). This module
-// holds its state outside any component and is opened as it is by the tests, so it imports what it
-// uses rather than leaning on Nuxt's auto-imports.
+// holds its state outside any component, and imports what it uses rather than leaning on Nuxt's
+// auto-imports.
 import { readonly, ref } from "vue";
 
 import { WebLinksAddon } from "@xterm/addon-web-links";
@@ -41,11 +41,8 @@ export interface RemoteTerminalSession {
   // Ends the line the keyboard was writing, for keys that reach the shell another way.
   resetInput: () => void;
   toggleModifier: (modifier: TerminalModifier) => void;
-  focus: () => void;
   // Takes focus away; on a phone this is the only way to lower the soft keyboard.
   blur: () => void;
-  // Reconnects now if the connection is down.
-  resume: () => void;
   // Tries again after an error.
   reconnect: () => void;
 }
@@ -69,21 +66,6 @@ export interface TerminalEntry {
   status: Ref<RemoteTerminalStatus>;
   lastError: Ref<string | null>;
   armedModifiers: Ref<TerminalModifier[]>;
-}
-
-// What the hub is built with. The console uses the browser's own; the tests hand over stand-ins.
-export interface TerminalHubSeams {
-  createTerminal: (options: ConstructorParameters<typeof Terminal>[0]) => Terminal;
-  openSocket: (url: string) => WebSocket;
-}
-
-let seams: TerminalHubSeams = {
-  createTerminal: (options) => new Terminal(options),
-  openSocket: (url) => new WebSocket(url)
-};
-
-export function setTerminalHubSeams(next: Partial<TerminalHubSeams>): void {
-  seams = { ...seams, ...next };
 }
 
 const ESC = "\x1b";
@@ -321,11 +303,6 @@ function isInstalledApp(): boolean {
 export function useTerminalHaptics() {
   restoreChoices();
 
-  function set(on: boolean): void {
-    haptics.value = on;
-    writeStored(HAPTICS_KEY, String(on));
-  }
-
   function tap(kind: TerminalHaptic): void {
     if (!haptics.value || typeof navigator === "undefined") return;
     if (kind === "hold" && isInstalledApp()) return;
@@ -333,7 +310,7 @@ export function useTerminalHaptics() {
     navigator.vibrate?.(kind === "hold" ? HAPTIC_HOLD_MS : HAPTIC_PRESS_MS);
   }
 
-  return { enabled: readonly(haptics), set, tap };
+  return { tap };
 }
 
 // Whether the keyboard follows the shown terminal on this screen (docs/remote.md, 「Rules the
@@ -405,9 +382,7 @@ export function useRemoteTerminal(id: string, options: { t: Translate }): Remote
     input: (data) => bound.term.input(data),
     resetInput: () => bound.opened?.ime.reset(),
     toggleModifier: (modifier) => toggleModifier(bound, modifier),
-    focus: () => bound.term.focus(),
     blur: () => bound.term.blur(),
-    resume: () => resume(bound),
     reconnect: () => reconnect(bound)
   };
 }
@@ -436,10 +411,6 @@ export function releaseRemoteTerminal(id: string): void {
   entry.term.dispose();
 }
 
-export function remoteTerminalIds(): string[] {
-  return [...entries.keys()];
-}
-
 function createEntry(id: string, t: Translate): TerminalEntry {
   const element = document.createElement("div");
 
@@ -447,7 +418,7 @@ function createEntry(id: string, t: Translate): TerminalEntry {
 
   void whenFontsSettled();
 
-  const term = seams.createTerminal({
+  const term = new Terminal({
     fontFamily: terminalFont(),
     fontSize: fontSize.value,
     theme: ARGONAUT_THEME,
@@ -649,7 +620,7 @@ function connect(entry: TerminalEntry): void {
   entry.retry = undefined;
   entry.status.value = "opening";
 
-  const socket = seams.openSocket(socketUrl(entry, entry.term.cols, entry.term.rows));
+  const socket = new WebSocket(socketUrl(entry, entry.term.cols, entry.term.rows));
 
   socket.binaryType = "arraybuffer";
   entry.socket = socket;
