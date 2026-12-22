@@ -36,8 +36,7 @@ impl Account {
   }
 }
 
-/// The account's name, whether the desktop password is kept and the window a desktop that does not answer is
-/// tried in; the password itself is never answered.
+/// The account's name and whether the desktop password is kept; the password itself is never answered.
 pub struct AccountRoute;
 
 impl Route for AccountRoute {

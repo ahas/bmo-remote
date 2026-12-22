@@ -1,4 +1,5 @@
-//! What the key tests share: a stand-in account service and a data root holding the unit's key.
+//! What the tests share: the service on a port of its own and a `GET` of it, a stand-in account service and a
+//! data root holding the unit's key.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -10,8 +11,75 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Json;
 use axum::routing::{post, put};
 use bmo_chain::Designed;
+use bmo_console_face::{OWNER_KEY_HEADER, OWNER_ROLE_HEADER};
+use bmo_remote::account::Account;
+use bmo_remote::clients::web::Accounts;
+use bmo_remote::console;
 use bmo_remote::declared::lines;
+use bmo_remote::desktop::sidecar::Sidecar;
+use bmo_remote::http::{self, Standing};
+use bmo_remote::settings::Settings;
+use bmo_remote::store::Store;
 use serde_json::{Value, json};
+
+use crate::scratch::Scratch;
+
+/// The service on a loopback port of its own, its settings read from `environment` over the scratch folder and
+/// no sidecar standing: its address. A unit's key is asked of `accounts`, and none is taken without it.
+pub async fn serve(
+  scratch: &Scratch,
+  mut environment: HashMap<String, String>,
+  accounts: Option<Arc<Accounts>>,
+) -> String {
+  let folder = scratch.path();
+
+  environment
+    .insert("BMO_REMOTE_SIDECAR__FOLDER".to_owned(), folder.join("no-sidecar").display().to_string());
+
+  let settings = Settings::read(folder, Some(environment)).expect("the settings are read");
+  let keyed = accounts.clone().map(|accounts| console::keyed(accounts, &settings.server.token));
+  let face = console::face(&settings.console.folder, &settings.console.token, keyed).ok();
+  let store = Store::open(&settings.store.path).await.expect("the store opens");
+  let account = Account::current().expect("the account is read");
+  let sidecar = Sidecar::start(&settings, &account);
+  let standing =
+    Standing::new(settings, store, account, sidecar, scratch.client_environment()).keyed_by(accounts);
+  let router = http::router(standing, face).expect("the routes stand");
+  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
+  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
+
+  tokio::spawn(async move { axum::serve(listener, router).await });
+
+  address
+}
+
+/// A `GET` of `path` with `bearer`, for the person `user` in `role`, each where it is named: its status and its
+/// body.
+pub async fn get(
+  address: &str,
+  path: &str,
+  bearer: Option<&str>,
+  user: Option<&str>,
+  role: Option<&str>,
+) -> (u16, Value) {
+  let mut request = reqwest::Client::new().get(format!("{address}{path}"));
+
+  if let Some(bearer) = bearer {
+    request = request.bearer_auth(bearer);
+  }
+  if let Some(user) = user {
+    request = request.header(OWNER_KEY_HEADER, user);
+  }
+  if let Some(role) = role {
+    request = request.header(OWNER_ROLE_HEADER, role);
+  }
+
+  let answer = request.send().await.expect("the service answers");
+  let status = answer.status().as_u16();
+  let body = answer.bytes().await.expect("the body is read");
+
+  (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
+}
 
 /// The token the stand-in's `env/web.toml` names.
 pub const WEB_TOKEN: &str = "web-token";

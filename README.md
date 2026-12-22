@@ -12,17 +12,18 @@ on, as `docs/api.md` states.
 ## Tests
 
 The testbed's `personal-data` check reads every tracked file for a mail address, a home path, a telephone
-number, a token and a private network address (`PERSONAL-DATA.md`). The tests in `tests/` are one test
-target, `tests/main.rs`, each file of tests a module of it: a picture pasted into a terminal session, kept as a
-file of the session's own and gone with it, `tests/pastes.rs`; and the console face, `tests/console.rs`: the manifest the service serves read through
-bmo-ui's own reading on the release the client vendors, the service's declaration and credentials wired to
-bmo-chat's console face, the console's credential and the reader's role asked where the screen needs them, and
-the service's own token refused on the face and taken on the screen's routes. The face's own rules are its
-crate's tests'. What a unit's key reaches stands in `tests/keys.rs`, what the service declares in
-`tests/declared.rs`, and how its calls of the account service carry the key in `tests/retry.rs`. They run with `cargo test`; the manifest's reading runs bun on the vendored release file.
-A test that writes files writes them in a folder of its own under the system's temporary folder, and a test
-that starts a tmux server starts it on a socket of its own; both are taken down when the test ends, whether it
-passes or panics.
+number, a token and a private network address (`PERSONAL-DATA.md`). The tests in `tests/` are one test target,
+`tests/main.rs`, each file of tests a module of it: a picture pasted into a terminal session, kept as a file of
+the session's own and gone with it, `tests/pastes.rs`; and the console face, `tests/console.rs`: the manifest
+the service serves read through bmo-ui's own reading on the release the client vendors, the service's
+declaration and credentials wired to bmo-chat's console face, the console's credential and the reader's role
+asked where the screen needs them, and the service's own token refused on the face and taken on the screen's
+routes. The face's own rules are its crate's tests'. What a unit's key reaches stands in `tests/keys.rs`, what
+the service declares in `tests/declared.rs`, and how its calls of the account service carry the key in
+`tests/retry.rs`. They run with `cargo test`; the manifest's reading runs bun on the vendored release file. A
+test that writes files writes them in a folder of its own under the system's temporary folder, and a test that
+starts a tmux server starts it on a socket of its own; both are taken down when the test ends, whether it passes
+or panics.
 The bundle's own tests stand in `client/tests/`, among them a desktop that does not answer, tried again until
 it answers, refuses or is let go of, against a stand-in desktop and a stand-in clock (`docs/remote.md`, 「A
 desktop that does not answer」), the screen's session list, view actions and terminal paste, and its four language packs holding the same keys; they run by

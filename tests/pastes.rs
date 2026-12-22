@@ -7,16 +7,12 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
-use bmo_remote::account::Account;
 use bmo_remote::client::RemoteClient;
-use bmo_remote::desktop::sidecar::Sidecar;
-use bmo_remote::http::{self, Standing};
-use bmo_remote::settings::Settings;
-use bmo_remote::store::Store;
-use bmo_remote::terminal::routes::{paste_ending, pastes_of};
+use bmo_remote::terminal::routes::paste_ending;
 use bmo_remote::wire::{TerminalPaste, TerminalRequest};
 
 use crate::scratch::Scratch;
+use crate::support;
 
 const TOKEN: &str = "pastes-test";
 
@@ -32,30 +28,18 @@ impl Drop for TmuxServer {
   }
 }
 
-/// The service on a loopback port and a tmux socket of its own, its settings folder a scratch one: its address,
-/// and the folder and the tmux server it stands on, which the test holds while it asks the service.
+/// The service on a tmux socket of its own, its settings folder a scratch one: its address, and the folder and
+/// the tmux server it stands on, which the test holds while it asks the service.
 async fn service(name: &str) -> (String, Scratch, TmuxServer) {
   let scratch = Scratch::new("pastes", name);
-  let folder = scratch.path();
   let socket = format!("bmo-remote-pastes-{}-{name}", std::process::id());
   let config = Path::new(env!("CARGO_MANIFEST_DIR")).join("deploy/tmux.conf");
   let environment = HashMap::from([
     ("BMO_REMOTE_SERVER__TOKEN".to_owned(), TOKEN.to_owned()),
-    ("BMO_REMOTE_SIDECAR__FOLDER".to_owned(), folder.join("no-sidecar").display().to_string()),
     ("BMO_REMOTE_TERMINAL__SOCKET".to_owned(), socket.clone()),
     ("BMO_REMOTE_TERMINAL__CONFIG".to_owned(), config.display().to_string()),
   ]);
-  let settings = Settings::read(folder, Some(environment)).expect("the settings are read");
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let account = Account::current().expect("the account is read");
-  let sidecar = Sidecar::start(&settings, &account);
-  let router =
-    http::router(Standing::new(settings, store, account, sidecar, scratch.client_environment()), None)
-      .expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
+  let address = support::serve(&scratch, environment, None).await;
 
   (address, scratch, TmuxServer(socket))
 }
@@ -75,7 +59,6 @@ fn a_picture_takes_the_ending_of_its_type_and_any_other_type_none() {
   assert_eq!(paste_ending("image/webp"), Some("webp"));
   assert_eq!(paste_ending("image/svg+xml"), None);
   assert_eq!(paste_ending("text/plain"), None);
-  assert_eq!(pastes_of(Path::new("/data/pastes"), "t-abc"), Path::new("/data/pastes/t-abc"));
 }
 
 #[tokio::test]

@@ -20,11 +20,6 @@ const DESCRIPTION: &str = "The console's remote access: terminal sessions on thi
   desktop through RDP, relayed to a browser screen. A downstream that calls nothing. The paths carry no \
   prefix; the console relays them under its own base behind its sign-in.";
 
-/// What a route takes as its body.
-enum Body {
-  Json(Value),
-}
-
 /// One route of the document.
 struct Operation {
   method: &'static str,
@@ -33,7 +28,8 @@ struct Operation {
   tag: &'static str,
   summary: &'static str,
   parameters: Vec<Value>,
-  body: Option<Body>,
+  /// The schema of the JSON body the route takes.
+  body: Option<Value>,
   /// The success answers, each by its status: the content by media type, or none for no body.
   answers: Vec<(u16, Option<Value>)>,
   /// Every code the route can answer beside the reader's refusal.
@@ -84,7 +80,7 @@ impl Operation {
       operation["parameters"] = parameters.into();
     }
 
-    if let Some(Body::Json(schema)) = self.body {
+    if let Some(schema) = self.body {
       operation["requestBody"] =
         json!({ "required": true, "content": { "application/json": { "schema": schema } } });
     }
@@ -99,8 +95,8 @@ fn json_answer<Answer: JsonSchema>(generator: &mut SchemaGenerator) -> Option<Va
 }
 
 /// A JSON body of this type.
-fn json_body<Sent: JsonSchema>(generator: &mut SchemaGenerator) -> Option<Body> {
-  Some(Body::Json(generator.subschema_for::<Sent>().to_value()))
+fn json_body<Sent: JsonSchema>(generator: &mut SchemaGenerator) -> Option<Value> {
+  Some(generator.subschema_for::<Sent>().to_value())
 }
 
 /// One path parameter.

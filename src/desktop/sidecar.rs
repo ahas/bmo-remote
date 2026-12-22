@@ -134,62 +134,42 @@ async fn keep_running(settings: Settings, account: String, token: String) {
   }
 }
 
-/// The desktop socket, the RDCleanPath relay, handed on.
-pub struct DesktopSocket;
+/// A route that hands the browser's upgrade of `$path` on to the sidecar.
+macro_rules! handed_on {
+  ($(#[$doc:meta])* $socket:ident at $path:literal) => {
+    $(#[$doc])*
+    pub struct $socket;
 
-impl Route for DesktopSocket {
-  const METHOD: Method = Method::GET;
-  const PATH: &'static str = "/desktop/socket";
+    impl Route for $socket {
+      const METHOD: Method = Method::GET;
+      const PATH: &'static str = $path;
 
-  // A socket types into the machine, whatever its method.
-  fn asked(&self) -> Asked {
-    Asked::screen(true)
-  }
+      // A socket types into the machine, whatever its method.
+      fn asked(&self) -> Asked {
+        Asked::screen(true)
+      }
 
-  async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    hand_on(call).await
-  }
+      async fn answer(&self, call: Call) -> Result<Response, Refused> {
+        hand_on(call).await
+      }
+    }
+
+    crate::route!($socket);
+  };
 }
 
-crate::route!(DesktopSocket);
-
-/// The pointer socket of a desktop connection, handed on.
-pub struct PointerSocket;
-
-impl Route for PointerSocket {
-  const METHOD: Method = Method::GET;
-  const PATH: &'static str = "/desktop/pointer";
-
-  // A socket types into the machine, whatever its method.
-  fn asked(&self) -> Asked {
-    Asked::screen(true)
-  }
-
-  async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    hand_on(call).await
-  }
-}
-
-crate::route!(PointerSocket);
-
-/// The keys socket of a desktop connection, handed on.
-pub struct KeysSocket;
-
-impl Route for KeysSocket {
-  const METHOD: Method = Method::GET;
-  const PATH: &'static str = "/desktop/keys";
-
-  // A socket types into the machine, whatever its method.
-  fn asked(&self) -> Asked {
-    Asked::screen(true)
-  }
-
-  async fn answer(&self, call: Call) -> Result<Response, Refused> {
-    hand_on(call).await
-  }
-}
-
-crate::route!(KeysSocket);
+handed_on!(
+  /// The desktop socket, the RDCleanPath relay, handed on.
+  DesktopSocket at "/desktop/socket"
+);
+handed_on!(
+  /// The pointer socket of a desktop connection, handed on.
+  PointerSocket at "/desktop/pointer"
+);
+handed_on!(
+  /// The keys socket of a desktop connection, handed on.
+  KeysSocket at "/desktop/keys"
+);
 
 /// Takes the browser's upgrade and carries it to the same path and query on the sidecar.
 async fn hand_on(call: Call) -> Result<Response, Refused> {

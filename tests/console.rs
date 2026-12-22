@@ -1,21 +1,16 @@
 //! The console face as the service wires it (`docs/api.md`, 「Conventions」, 「The console face」): the manifest
 //! it serves read through bmo-ui's own reading on the release the client vendors, the console's credential and
-//! the service's own token each taken where the service takes it, bare or with the `sk-bmo-` prefix, and the
-//! screen's routes under the face's guard. The face's own rules are bmo-console-face's tests'.
+//! the service's own token each taken where the service takes it, and the screen's routes under the face's
+//! guard. The face's own rules are bmo-console-face's tests'.
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use bmo_console_face::{OWNER_ROLE_HEADER, read_manifest};
-use bmo_remote::account::Account;
-use bmo_remote::console;
-use bmo_remote::desktop::sidecar::Sidecar;
-use bmo_remote::http::{self, Standing};
-use bmo_remote::settings::Settings;
-use bmo_remote::store::Store;
+use bmo_console_face::read_manifest;
 use serde_json::Value;
 
 use crate::scratch::Scratch;
+use crate::support;
 
 /// The service's own token, which the command presents.
 pub const TOKEN: &str = "console-test-service";
@@ -63,57 +58,25 @@ pub fn bundle_folder(folder: &Path) -> PathBuf {
   bundle
 }
 
-/// The service on a loopback port of its own, its face over a scratch bundle where the console's credential is
-/// set: its address, and the folder it stands on, which the test holds while it asks the service.
-async fn service(name: &str, service_token: &str, console_token: &str) -> (String, Scratch) {
+/// The service with its face over a scratch bundle where the console's credential is set: its address, and the
+/// folder it stands on, which the test holds while it asks the service.
+async fn service(name: &str, console_token: &str) -> (String, Scratch) {
   let scratch = Scratch::new("console", name);
-  let folder = scratch.path();
-  let bundle = bundle_folder(folder);
+  let bundle = bundle_folder(scratch.path());
   let environment = HashMap::from([
-    ("BMO_REMOTE_SERVER__TOKEN".to_owned(), service_token.to_owned()),
+    ("BMO_REMOTE_SERVER__TOKEN".to_owned(), TOKEN.to_owned()),
     ("BMO_REMOTE_CONSOLE__TOKEN".to_owned(), console_token.to_owned()),
     ("BMO_REMOTE_CONSOLE__FOLDER".to_owned(), bundle.display().to_string()),
-    ("BMO_REMOTE_SIDECAR__FOLDER".to_owned(), folder.join("no-sidecar").display().to_string()),
   ]);
-  let settings = Settings::read(folder, Some(environment)).expect("the settings are read");
-  let face = console::face(&settings.console.folder, &settings.console.token, None).ok();
-  let store = Store::open(&settings.store.path).await.expect("the store opens");
-  let account = Account::current().expect("the account is read");
-  let sidecar = Sidecar::start(&settings, &account);
-  let router =
-    http::router(Standing::new(settings, store, account, sidecar, scratch.client_environment()), face)
-      .expect("the routes stand");
-  let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.expect("a port is taken");
-  let address = format!("http://{}", listener.local_addr().expect("the port is known"));
-
-  tokio::spawn(async move { axum::serve(listener, router).await });
+  let address = support::serve(&scratch, environment, None).await;
 
   (address, scratch)
 }
 
-/// A `GET` of `path` with `token` as its bearer and `role` as the reader's, its status and its body.
-async fn get(address: &str, path: &str, token: Option<&str>, role: Option<&str>) -> (u16, Value) {
-  let mut request = reqwest::Client::new().get(format!("{address}{path}"));
-
-  if let Some(token) = token {
-    request = request.bearer_auth(token);
-  }
-
-  if let Some(role) = role {
-    request = request.header(OWNER_ROLE_HEADER, role);
-  }
-
-  let answer = request.send().await.expect("the service answers");
-  let status = answer.status().as_u16();
-  let body = answer.bytes().await.expect("the body is read");
-
-  (status, serde_json::from_slice(&body).unwrap_or(Value::Null))
-}
-
 #[tokio::test]
 async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
-  let (address, _scratch) = service("manifest", TOKEN, CONSOLE).await;
-  let (status, served) = get(&address, "/console-manifest", Some(CONSOLE), None).await;
+  let (address, _scratch) = service("manifest", CONSOLE).await;
+  let (status, served) = support::get(&address, "/console-manifest", Some(CONSOLE), None, None).await;
 
   assert_eq!(status, 200, "{served}");
 
@@ -132,12 +95,13 @@ async fn the_served_manifest_is_read_by_the_contract_on_the_vendored_release() {
 
 #[tokio::test]
 async fn each_credential_is_taken_where_the_service_takes_it() {
-  let (address, _scratch) = service("credentials", TOKEN, CONSOLE).await;
-  let (_, manifest) = get(&address, "/console-manifest", Some(CONSOLE), None).await;
+  let (address, _scratch) = service("credentials", CONSOLE).await;
+  let (_, manifest) = support::get(&address, "/console-manifest", Some(CONSOLE), None, None).await;
   let module = manifest["bundle"].as_str().expect("the manifest names the module").to_owned();
   let words = manifest["words"].as_str().expect("the manifest names the words").to_owned();
-  let status =
-    async |path: &str, token: Option<&str>, role: Option<&str>| get(&address, path, token, role).await.0;
+  let status = async |path: &str, token: Option<&str>, role: Option<&str>| {
+    support::get(&address, path, token, None, role).await.0
+  };
 
   // The screen's routes: the console's credential with the screen's role, or the command's own token. A
   // terminal's route is refused before tmux is asked, so the account alone is answered here.
@@ -176,30 +140,10 @@ async fn each_credential_is_taken_where_the_service_takes_it() {
 }
 
 #[tokio::test]
-async fn each_token_is_taken_bare_as_installed_before_the_prefix_and_with_it() {
-  let (own, credential) = ("ab".repeat(32), "cd".repeat(32));
-  let forms = [
-    ("bare", own.clone(), credential.clone()),
-    ("prefixed", format!("sk-bmo-{own}"), format!("sk-bmo-{credential}")),
-  ];
-
-  for (form, own, credential) in forms {
-    let (address, _scratch) = service(form, &own, &credential).await;
-
-    assert_eq!(get(&address, "/health", Some(&own), None).await.0, 200, "{form}");
-    assert_eq!(
-      get(&address, "/account", Some(&credential), Some("administrator")).await.0,
-      200,
-      "{form}"
-    );
-  }
-}
-
-#[tokio::test]
 async fn with_no_console_credential_no_face_stands() {
-  let (address, _scratch) = service("no-face", TOKEN, "").await;
-  let (status, refused) = get(&address, "/console-manifest", Some(TOKEN), None).await;
+  let (address, _scratch) = service("no-face", "").await;
+  let (status, refused) = support::get(&address, "/console-manifest", Some(TOKEN), None, None).await;
 
   assert_eq!((status, refused["code"].as_str()), (404, Some("no-route")));
-  assert_eq!(get(&address, "/account", Some(TOKEN), None).await.0, 200);
+  assert_eq!(support::get(&address, "/account", Some(TOKEN), None, None).await.0, 200);
 }
