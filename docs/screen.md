@@ -129,9 +129,9 @@ language pack, named here by key where a label matters.
 - Over the desktop the mouse pointer takes the desktop's own shape — an arrow, a text bar, a resize handle —
   as the remote programs set it (`docs/remote.md`, 「The pointer」).
 - With `auto`, the desktop takes the panel's size when it connects. A resize of the panel keeps the connection and
-  fits the picture to it; once the panel has stood at another size for a moment, a 이 크기로 맞추기 button stands at
-  the panel's top corner, and pressing it connects again at that size. While the phone's keyboard is up, a change
-  only fits the picture.
+  fits the picture to it; once the panel has stood at another size for a moment, a `remote.action.fit_size` button
+  stands at the panel's top corner, and pressing it connects again at that size. While the phone's keyboard is up, a
+  change only fits the picture.
 - What the phone's keyboard types — Hangul, symbols, Enter and Backspace included — is typed on the desktop as
   it is composed (`docs/remote.md`, 「The on-screen keyboard」).
 - The mouse's back and forward buttons over the desktop are the desktop's; the page does not go back.

@@ -31,7 +31,6 @@ desktop that does not answer」), the screen's session list, view actions and te
 written and run here once the minimal services stand on the new repositories, and until then the testbed's
 own static check of the crate, which formats it and lints it with every target compiled, and the checks of the
 bundle and the desktop sidecar stand beside them.
-`docs/inventory.md` lists the tests the old behaviour was held to.
 
 ## Layout
 
@@ -70,7 +69,6 @@ runs it as the check of a project of its own.
 | `docs/remote.md` | The terminal sessions and the desktop: what holds them, what crosses the wire, and the boundary |
 | `docs/screen.md` | The console's remote screen: its tabs, its views and its menu |
 | `docs/api.md` | The routes, the sockets, their messages and refusals, the command, the store, the settings, the console face, the console plugin bundle and what the console does |
-| `docs/inventory.md` | What this repository takes from the old repository, with each set's count and source |
 | `PERSONAL-DATA.md` | What may never stand in this repository: a person's name, address, path, device or network details, a room member's, a company's, or a line of an actual conversation, and the check that holds it |
 
 ## Version
