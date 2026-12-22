@@ -14,7 +14,7 @@ use axum::routing::{MethodFilter, MethodRouter};
 use bmo_console_face::ConsoleFace;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde_json::{Map, Value, json};
+use serde_json::json;
 
 use crate::account::Account;
 use crate::callers::{self, Asked};
@@ -136,8 +136,6 @@ pub struct Refused {
   pub code: &'static str,
   /// The English sentence, for a log.
   pub error: String,
-  /// What else the body carries beside them, under the names the route gives it.
-  pub more: Map<String, Value>,
 }
 
 impl Refused {
@@ -147,7 +145,6 @@ impl Refused {
       status,
       code,
       error: error.into(),
-      more: Map::new(),
     }
   }
 
@@ -165,22 +162,11 @@ impl Refused {
   pub fn failed(error: impl std::fmt::Display) -> Self {
     Self::new(StatusCode::INTERNAL_SERVER_ERROR, FAILED, error.to_string())
   }
-
-  /// The refusal with one more field in its body; `error` and `code` stay its own.
-  pub fn with(mut self, name: impl Into<String>, value: impl Serialize) -> Self {
-    self.more.insert(name.into(), json!(value));
-    self
-  }
 }
 
 impl IntoResponse for Refused {
   fn into_response(self) -> Response {
-    let mut body = self.more;
-
-    body.insert("code".into(), json!(self.code));
-    body.insert("error".into(), json!(self.error));
-
-    (self.status, Json(Value::Object(body))).into_response()
+    (self.status, Json(json!({ "code": self.code, "error": self.error }))).into_response()
   }
 }
 

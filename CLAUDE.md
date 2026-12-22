@@ -39,7 +39,7 @@ structure (archive document #301, 「원칙」).
 - **No lookup table standing in for polymorphism.** A value that differs per kind of message or per socket
   belongs to that kind or that socket.
 - **No hand-written parser for a general format.** TOML, JSON, HTTP headers, command lines, DER and their kin
-  are read by a maintained library; an RDP structure is read with `ironrdp-pdu` where it carries the type.
+  are read by a maintained library.
 
 ## Language
 

@@ -1,6 +1,5 @@
 //! `bmo-remote`: the service and its command in one binary (`docs/api.md`, 「The command」).
 
-use std::path::PathBuf;
 use std::process::ExitCode;
 
 use bmo_remote::command::{self, DesktopArgs, NOUNS};
@@ -27,18 +26,6 @@ enum Word {
   ConsoleReach,
   /// The nouns this command carries, one a line, as `bmo` asks a unit command.
   Nouns,
-  /// Moves the old archive's kept values from the item's export into this service's store (TODO #1923).
-  Import {
-    /// The export directory the item's export hand wrote.
-    #[arg(long)]
-    export: PathBuf,
-    /// The store's SQLite file; made and migrated where it does not stand.
-    #[arg(long)]
-    database: PathBuf,
-    /// Reads the export and reports what it would write, writing nothing.
-    #[arg(long)]
-    dry_run: bool,
-  },
   /// The machine's words this command carries.
   Node {
     #[command(subcommand)]
@@ -71,62 +58,36 @@ async fn main() -> ExitCode {
   match command.word {
     Word::Nouns => {
       NOUNS.iter().for_each(|noun| println!("{noun}"));
-      return ExitCode::SUCCESS;
+      ExitCode::SUCCESS
     }
-    Word::Openapi => {
-      return match bmo_remote::openapi::openapi_json() {
-        Ok(document) => {
-          print!("{document}");
-          ExitCode::SUCCESS
-        }
-        Err(why) => {
-          eprintln!("bmo-remote: the OpenAPI document could not be written: {why}");
-          ExitCode::FAILURE
-        }
-      };
-    }
-    // The import reads its own arguments and never the deployment's settings.
-    Word::Import {
-      export,
-      database,
-      dry_run,
-    } => {
-      return match bmo_remote::import::run(&database, &export, dry_run).await {
-        Ok(report) => {
-          report.lines().iter().for_each(|line| println!("{line}"));
-          if report.sample.failures.is_empty() { ExitCode::SUCCESS } else { ExitCode::FAILURE }
-        }
-        Err(why) => {
-          eprintln!("bmo-remote: {why}");
-          ExitCode::FAILURE
-        }
-      };
-    }
-    _ => {}
-  }
-
-  let settings = match Settings::load() {
-    Ok(settings) => settings,
-    Err(why) => {
-      eprintln!("bmo-remote: {why}");
-      return ExitCode::FAILURE;
-    }
-  };
-  let done = match command.word {
-    Word::Serve => bmo_remote::serve(settings).await,
-    Word::Health => bmo_remote::health::ask(&settings).await,
-    Word::Nouns | Word::Openapi => Ok(()),
+    Word::Openapi => match bmo_remote::openapi::openapi_json() {
+      Ok(document) => {
+        print!("{document}");
+        ExitCode::SUCCESS
+      }
+      Err(why) => ended(Err(format!("the OpenAPI document could not be written: {why}"))),
+    },
+    Word::Serve => ended(async { bmo_remote::serve(settings()?).await }.await),
+    Word::Health => ended(async { bmo_remote::health::ask(&settings()?).await }.await),
     Word::ConsoleReach => {
-      println!("{}", command::console_reach(&settings));
-      Ok(())
+      ended(settings().map(|settings| println!("{}", command::console_reach(&settings))))
     }
-    Word::Import { .. } => unreachable!("the import is answered before the settings are read"),
     Word::Node {
       word: NodeWord::RemoteDesktop(asked),
     }
-    | Word::RemoteDesktop(asked) => return told(command::remote_desktop(settings, asked).await),
-  };
+    | Word::RemoteDesktop(asked) => match settings() {
+      Ok(settings) => told(command::remote_desktop(settings, asked).await),
+      Err(why) => ended(Err(why)),
+    },
+  }
+}
 
+fn settings() -> Result<Settings, String> {
+  Settings::load().map_err(|why| why.to_string())
+}
+
+/// How a word ended, its refusal said.
+fn ended(done: Result<(), String>) -> ExitCode {
   match done {
     Ok(()) => ExitCode::SUCCESS,
     Err(why) => {
