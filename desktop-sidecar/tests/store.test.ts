@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-// The sidecar's settings are read when the socket's module loads, so the environment is written before it does.
+// The sidecar's settings are read when the port's module loads, so the environment is written before it does.
 const folder = mkdtempSync(join(tmpdir(), "bmo-remote-store-"));
 
 process.env.BMO_REMOTE_STORE_PATH = join(folder, "remote.db");
@@ -17,7 +17,7 @@ const service = new Database(process.env.BMO_REMOTE_STORE_PATH);
 service.run("PRAGMA journal_mode = WAL");
 service.run("CREATE TABLE kept_values (key TEXT PRIMARY KEY, value TEXT)");
 
-const { desktopPort } = await import("../src/remote-desktop-socket");
+const { desktopPort } = await import("../src/desktop-port");
 
 afterAll(() => {
   service.close();

@@ -9,6 +9,8 @@
 // and an error is a SEQUENCE of [0] error_code, [1] http_status_code, [2] wsa_last_error and
 // [3] tls_alert_code, all INTEGER.
 
+import { concat, lengthBytes } from "./bytes";
+
 export const CLEANPATH_VERSION = 3390;
 export const GENERAL_ERROR = 1;
 export const NEGOTIATION_ERROR = 2;
@@ -92,40 +94,12 @@ function readInteger(element: Element): number {
   return element.content.reduce((sum, byte) => sum * 256 + byte, 0);
 }
 
-function readText(element: Element): string {
-  if (element.tag !== TAG_UTF8_STRING) throw new CleanPathError("bad string");
-
-  return new TextDecoder("utf-8", { fatal: true }).decode(element.content);
-}
-
-function lengthBytes(length: number): number[] {
-  if (length < 0x80) return [length];
-
-  const bytes: number[] = [];
-
-  for (let rest = length; rest > 0; rest = Math.floor(rest / 256)) bytes.unshift(rest & 0xff);
-
-  return [0x80 | bytes.length, ...bytes];
-}
-
 function element(tag: number, content: Uint8Array): Uint8Array {
   const head = [tag, ...lengthBytes(content.length)];
   const out = new Uint8Array(head.length + content.length);
 
   out.set(head);
   out.set(content, head.length);
-
-  return out;
-}
-
-function concat(parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let at = 0;
-
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
 
   return out;
 }
@@ -149,8 +123,6 @@ const text = (value: string) => element(TAG_UTF8_STRING, new TextEncoder().encod
 const sequence = (parts: Uint8Array[]) => element(TAG_SEQUENCE, concat(parts));
 
 export interface CleanPathRequest {
-  version: number;
-  destination?: string;
   x224: Uint8Array;
 }
 
@@ -166,21 +138,7 @@ export function decodeRequest(bytes: Uint8Array): CleanPathRequest {
     throw new CleanPathError("no X.224 connection request");
   }
 
-  const destination = fields.get(2);
-
-  return {
-    version: CLEANPATH_VERSION,
-    destination: destination ? readText(destination) : undefined,
-    x224: x224.content.slice()
-  };
-}
-
-export function encodeRequest(request: { destination?: string; x224: Uint8Array }): Uint8Array {
-  return sequence([
-    field(0, integer(CLEANPATH_VERSION)),
-    ...(request.destination !== undefined ? [field(2, text(request.destination))] : []),
-    field(6, element(TAG_OCTET_STRING, request.x224))
-  ]);
+  return { x224: x224.content.slice() };
 }
 
 export interface CleanPathResponse {
@@ -202,7 +160,6 @@ export interface CleanPathFailure {
   code: number;
   httpStatus?: number;
   wsaError?: number;
-  tlsAlert?: number;
 }
 
 export function encodeError(failure: CleanPathFailure): Uint8Array {
@@ -210,42 +167,8 @@ export function encodeError(failure: CleanPathFailure): Uint8Array {
 
   if (failure.httpStatus !== undefined) parts.push(field(1, integer(failure.httpStatus)));
   if (failure.wsaError !== undefined) parts.push(field(2, integer(failure.wsaError)));
-  if (failure.tlsAlert !== undefined) parts.push(field(3, integer(failure.tlsAlert)));
 
   return sequence([field(0, integer(CLEANPATH_VERSION)), field(1, sequence(parts))]);
-}
-
-// What a response carries, read back: a check on the encoder and what a test client reads.
-export function decodeResponse(bytes: Uint8Array): { error?: CleanPathFailure } & Partial<CleanPathResponse> {
-  const fields = readFields(bytes);
-  const failure = fields.get(1);
-
-  if (failure) {
-    if (failure.tag !== TAG_SEQUENCE) throw new CleanPathError("bad error");
-
-    const inner = readFields(element(TAG_SEQUENCE, failure.content));
-    const read = (tag: number) => (inner.has(tag) ? readInteger(inner.get(tag)!) : undefined);
-
-    return { error: { code: read(0) ?? 0, httpStatus: read(1), wsaError: read(2), tlsAlert: read(3) } };
-  }
-
-  const chain = fields.get(7);
-  const certChain: Uint8Array[] = [];
-
-  if (chain) {
-    for (let at = 0; at < chain.content.length; ) {
-      const cert = readElement(chain.content, at, chain.content.length);
-
-      certChain.push(cert.content.slice());
-      at = cert.end;
-    }
-  }
-
-  return {
-    x224: fields.get(6)?.content.slice(),
-    certChain,
-    serverAddr: fields.has(9) ? readText(fields.get(9)!) : undefined
-  };
 }
 
 // One TPKT packet from the front of a stream: its whole length, or null while it is incomplete.

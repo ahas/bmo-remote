@@ -1,10 +1,7 @@
 import { guardUpgrade } from "./guard";
 
-// Every websocket the console serves (docs/remote.md, 「The boundary」). Nitro finds a websocket's
-// handler by its route, and under a base path the static-file middleware standing on that base is
-// found first, so no route's own handler is ever reached. The console's sockets are therefore
-// answered from the websocket layer's own hooks: each endpoint says which paths are its own, and a
-// path no endpoint claims is refused.
+// The sidecar's websockets (docs/remote.md, 「The boundary」): one server answers them all, so each endpoint
+// says which paths are its own, and a path no endpoint claims is refused.
 
 export interface SocketPeerLike {
   id: string;
@@ -18,7 +15,7 @@ export interface SocketMessageLike {
 }
 
 export interface SocketEndpoint {
-  // The path below the console's base, without the query.
+  // The path, without the query.
   claims: (path: string) => boolean;
   open: (peer: SocketPeerLike) => unknown;
   message: (peer: SocketPeerLike, message: SocketMessageLike) => unknown;
@@ -30,31 +27,27 @@ interface UpgradeLike {
   headers: Headers;
 }
 
-export function socketPath(url: string, baseURL: string): string | null {
-  const pathname = new URL(url, "http://localhost").pathname;
-  const base = baseURL.endsWith("/") ? baseURL : `${baseURL}/`;
-
-  return pathname.startsWith(base) ? `/${pathname.slice(base.length)}` : null;
+// One parameter of a socket's address, or null where it has none.
+export function queryOf(url: string, name: string): string | null {
+  try {
+    return new URL(url, "http://localhost").searchParams.get(name);
+  } catch {
+    return null;
+  }
 }
 
-export function createSocketHooks(options: {
-  baseURL: string;
-  endpoints: () => SocketEndpoint[];
-  guard?: (request: UpgradeLike) => Promise<void>;
-}) {
-  const guard = options.guard ?? guardUpgrade;
-
+export function createSocketHooks(options: { endpoints: () => SocketEndpoint[] }) {
   function endpointOf(url: string): SocketEndpoint | undefined {
-    const path = socketPath(url, options.baseURL);
+    const path = new URL(url, "http://localhost").pathname;
 
-    return path === null ? undefined : options.endpoints().find((one) => one.claims(path));
+    return options.endpoints().find((one) => one.claims(path));
   }
 
   return {
     async upgrade(request: UpgradeLike): Promise<void> {
       if (!endpointOf(request.url)) throw new Response("Not Found", { status: 404 });
 
-      await guard(request);
+      await guardUpgrade(request);
     },
     open(peer: SocketPeerLike) {
       return endpointOf(peer.request.url)?.open(peer);
@@ -63,9 +56,6 @@ export function createSocketHooks(options: {
       return endpointOf(peer.request.url)?.message(peer, message);
     },
     close(peer: SocketPeerLike) {
-      return endpointOf(peer.request.url)?.close(peer);
-    },
-    error(peer: SocketPeerLike) {
       return endpointOf(peer.request.url)?.close(peer);
     }
   };

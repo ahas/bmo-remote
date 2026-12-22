@@ -40,8 +40,6 @@ const FIELDS = [
 ] as const;
 
 export interface Redirection {
-  sessionId: number;
-  flags: number;
   loadBalanceInfo: Uint8Array | null;
   username: string | null;
   domain: string | null;
@@ -87,7 +85,6 @@ export function readRedirection(pdu: Uint8Array): Redirection | null {
 
   if (at + 12 > pdu.length || view.getUint16(at, true) !== SEC_REDIRECTION_PKT) return null;
 
-  const sessionId = view.getUint32(at + 4, true);
   const flags = view.getUint32(at + 8, true);
   const fields = new Map<number, Uint8Array>();
 
@@ -108,8 +105,6 @@ export function readRedirection(pdu: Uint8Array): Redirection | null {
   const text = (flag: number) => (fields.has(flag) ? readUtf16z(fields.get(flag)!) : null);
 
   return {
-    sessionId,
-    flags,
     loadBalanceInfo: fields.get(LB_LOAD_BALANCE_INFO) ?? null,
     username: text(LB_USERNAME),
     domain: text(LB_DOMAIN),

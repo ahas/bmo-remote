@@ -13,8 +13,8 @@ export type FocusListener = (editable: boolean) => void;
 // Starts the watcher, handing each line it writes to `line` and its end to `ended`; returns what stops it.
 export type StartWatcher = (line: (text: string) => void, ended: () => void) => () => void;
 
-// The watcher lives beside the console in whichever tree runs it; the console always runs with its
-// own directory as the working directory.
+// The watcher lives beside the sidecar's sources; the sidecar always runs with its own folder as
+// the working directory.
 export function focusWatcherPath(): string {
   return resolve(process.cwd(), "remote", "desktop-focus.py");
 }
@@ -30,8 +30,8 @@ export function readFocusLine(text: string): boolean | null {
   }
 }
 
-// The watcher as a child of the console: its standard input stays open for as long as it is wanted, and
-// closing it, or the console going, ends it.
+// The watcher as a child of the sidecar: its standard input stays open for as long as it is wanted, and
+// closing it, or the sidecar going, ends it.
 export const startFocusWatcher: StartWatcher = (line, ended) => {
   const child = spawn("python3", ["-I", focusWatcherPath()], {
     env: { ...process.env, DBUS_SESSION_BUS_ADDRESS: sessionBus() },

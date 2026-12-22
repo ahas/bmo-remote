@@ -1,5 +1,6 @@
 import { createFocusSource } from "./remote-desktop-focus";
-import { desktopSocket, pointerChannelOf } from "./remote-desktop-socket";
+import { pointerChannelOf } from "./pointer-channels";
+import { desktopSocket } from "./remote-desktop-socket";
 import { readKeysMessage } from "./rdp-typist";
 
 import type { KeysMessage } from "./rdp-typist";
@@ -55,7 +56,7 @@ export function createKeysSocket(type: TypeInto, focus: FocusSource) {
 
 const keysSocket = createKeysSocket((channel, message) => desktopSocket().type(channel, message), createFocusSource());
 
-// The keys socket as one of the console's websocket endpoints.
+// The keys socket as one of the sidecar's websocket endpoints.
 export const desktopKeysEndpoint: SocketEndpoint = {
   claims: (path) => path === "/desktop/keys",
   open: (peer) => keysSocket.open(peer),

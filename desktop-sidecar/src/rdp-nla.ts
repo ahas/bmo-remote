@@ -1,5 +1,7 @@
 import { createCipheriv, createHash, createHmac, randomBytes } from "node:crypto";
 
+import { concat, lengthBytes } from "./bytes";
+
 // Network Level Authentication as a client (docs/remote.md, 「Credentials」): CredSSP carrying
 // NTLMv2, which gnome-remote-desktop requires before anything else of RDP. The relay runs it toward
 // the desktop with the console's kept password, so the browser, which never holds that password,
@@ -47,28 +49,6 @@ export interface NlaCredentials {
 }
 
 // ---- DER ----
-
-function lengthBytes(length: number): number[] {
-  if (length < 0x80) return [length];
-
-  const bytes: number[] = [];
-
-  for (let rest = length; rest > 0; rest = Math.floor(rest / 256)) bytes.unshift(rest & 0xff);
-
-  return [0x80 | bytes.length, ...bytes];
-}
-
-function concat(parts: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
-  let at = 0;
-
-  for (const part of parts) {
-    out.set(part, at);
-    at += part.length;
-  }
-
-  return out;
-}
 
 function der(tag: number, content: Uint8Array): Uint8Array {
   return concat([new Uint8Array([tag, ...lengthBytes(content.length)]), content]);
@@ -152,7 +132,6 @@ export function derLength(bytes: Uint8Array): number | null {
 }
 
 export interface TsRequest {
-  version: number;
   negoToken?: Uint8Array;
   pubKeyAuth?: Uint8Array;
   errorCode?: number;
@@ -163,15 +142,12 @@ export function readTsRequest(bytes: Uint8Array): TsRequest {
 
   if (top.tag !== 0x30) throw new NlaError("not a TSRequest");
 
-  const request: TsRequest = { version: 0 };
+  const request: TsRequest = {};
 
   for (const field of readChildren(top.content)) {
     const inner = readElement(field.content, 0);
 
     switch (field.tag) {
-      case 0xa0:
-        request.version = inner.content.reduce((sum, byte) => sum * 256 + byte, 0);
-        break;
       case 0xa1: {
         const first = readChildren(inner.content)[0];
         const token = first ? readChildren(first.content)[0] : undefined;

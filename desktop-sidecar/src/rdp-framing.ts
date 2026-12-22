@@ -4,7 +4,9 @@
 // stream this cannot frame is passed on untouched from then on. The client's stream is only counted,
 // for where the relay may type into it.
 
-const TPKT_VERSION = 3;
+import { concat } from "./bytes";
+
+export const TPKT_VERSION = 3;
 
 const FASTPATH_ACTION_MASK = 0x03;
 const FASTPATH_ENCRYPTED = 0x80;
@@ -88,15 +90,6 @@ export function fastPathUpdates(pdu: Uint8Array): FastPathUpdate[] | null {
   return updates;
 }
 
-function concat(first: Uint8Array, second: Uint8Array): Uint8Array {
-  const out = new Uint8Array(first.length + second.length);
-
-  out.set(first);
-  out.set(second, first.length);
-
-  return out;
-}
-
 export function createServerFraming() {
   let pending = new Uint8Array();
   let passthrough = false;
@@ -107,7 +100,7 @@ export function createServerFraming() {
     push(chunk: Uint8Array): Uint8Array[] {
       if (passthrough) return [chunk];
 
-      let buffer = pending.length ? concat(pending, chunk) : chunk;
+      let buffer = pending.length ? concat([pending, chunk]) : chunk;
       const out: Uint8Array[] = [];
 
       for (;;) {

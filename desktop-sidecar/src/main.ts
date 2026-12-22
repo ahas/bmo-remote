@@ -11,7 +11,6 @@ import type { SocketPeerLike } from "./remote-sockets";
 // says which path is its own, and a path none claims is refused.
 
 const hooks = createSocketHooks({
-  baseURL: "/",
   endpoints: () => [desktopEndpoint, desktopPointerEndpoint, desktopKeysEndpoint]
 });
 

@@ -1,23 +1,20 @@
 import { userInfo } from "node:os";
 
+import { concat } from "./bytes";
+import { desktopTarget } from "./desktop-port";
+import { createPointerChannels, createPointerSocket, pointerChannelOf, pointerMessages } from "./pointer-channels";
+import { isRemoteDesktopQuality } from "./quality";
 import {
   CleanPathError,
   GENERAL_ERROR,
-  NEGOTIATION_ERROR,
   decodeRequest,
   encodeError,
-  rewriteCoreData,
   encodeResponse,
-  tpktLength
+  rewriteCoreData
 } from "./rdcleanpath";
-
-import { isRemoteDesktopQuality } from "./quality";
-
-import { createClientFraming, createServerFraming, fastPathUpdates } from "./rdp-framing";
-import { pointerMessage, readPointerUpdate } from "./rdp-pointers";
 import { PERFORMANCE_FLAGS, rewriteClientInfo } from "./rdp-client-info";
-
-import { NlaError, createNlaClient, derLength, subjectPublicKey } from "./rdp-nla";
+import { HTTP_BAD_REQUEST, dialRdp, failureReason } from "./rdp-dial";
+import { TPKT_VERSION, createClientFraming, createServerFraming } from "./rdp-framing";
 import {
   PROTOCOL_HYBRID,
   PROTOCOL_SSL,
@@ -30,279 +27,20 @@ import {
 import { readRedirection } from "./rdp-redirection";
 import { createDesktopTypist } from "./rdp-typist";
 import { readInputMethod } from "./remote-input-method";
-import { desktopHostSetting, desktopPortSetting } from "./settings";
-import { useStoreSql } from "./store";
+import { queryOf } from "./remote-sockets";
 
+import type { PointerChannels } from "./pointer-channels";
 import type { ClientInfoChange } from "./rdp-client-info";
+import type { Dial, DialFailure, RdpUpstream } from "./rdp-dial";
 import type { NlaCredentials } from "./rdp-nla";
 import type { Redirection } from "./rdp-redirection";
 import type { KeysMessage, TypistTiming } from "./rdp-typist";
 import type { InputMethod } from "./remote-input-method";
-
 import type { SocketEndpoint, SocketMessageLike, SocketPeerLike } from "./remote-sockets";
 
 // The desktop websocket (docs/remote.md, 「The relay」): answers the browser's RDCleanPath request
 // by dialling this PC's gnome-remote-desktop, turning that connection into TLS, authenticating for
 // the browser, and relaying bytes from then on.
-
-// The only machine the desktop reaches, and the port its RDP server listens on unless the store
-// names another (docs/remote.md, 「Where the desktop is」).
-export const DESKTOP_HOST = desktopHostSetting();
-export const DEFAULT_DESKTOP_PORT = desktopPortSetting();
-export const DESKTOP_PORT_KEY = "desktop_port";
-
-export async function desktopPort(read: () => string | null | Promise<string | null> = readDesktopPortSetting): Promise<number> {
-  let stored: string | null;
-
-  try {
-    stored = await read();
-  } catch (error) {
-    throw new Error(`${DESKTOP_PORT_KEY} could not be read from the store: ${error instanceof Error ? error.message : String(error)}`);
-  }
-
-  if (stored === null) return DEFAULT_DESKTOP_PORT;
-
-  const value = Number(stored);
-
-  if (stored.trim() === "" || !Number.isInteger(value) || value <= 0 || value >= 65536) {
-    throw new Error(`${DESKTOP_PORT_KEY} holds "${stored}", which is not a port number`);
-  }
-
-  return value;
-}
-
-async function readDesktopPortSetting(): Promise<string | null> {
-  const row = await useStoreSql().get("SELECT value FROM kept_values WHERE key = ?", DESKTOP_PORT_KEY) as { value: string } | null;
-
-  return row?.value ?? null;
-}
-
-export async function desktopTarget(): Promise<{ host: string; port: number }> {
-  return { host: DESKTOP_HOST, port: await desktopPort() };
-}
-
-export interface RdpUpstream {
-  write: (bytes: Uint8Array) => void;
-  end: () => void;
-}
-
-export interface DialHandlers {
-  // The server's X.224 confirm and its certificate, once the connection is TLS and, where the relay
-  // authenticates, past NLA.
-  ready: (confirm: Uint8Array, certificate: Uint8Array) => void;
-  data: (bytes: Uint8Array) => void;
-  // A failure before `ready`, with the RDCleanPath error it is reported as.
-  failed: (failure: DialFailure) => void;
-  closed: () => void;
-}
-
-// The credentials the relay runs NLA with, where it authenticates for the browser.
-export type Dial = (
-  target: { host: string; port: number },
-  request: Uint8Array,
-  handlers: DialHandlers,
-  nla?: NlaCredentials | null
-) => RdpUpstream;
-
-// WSA codes are what an RDCleanPath client understands for socket failures.
-const WSA_CONNECTION_REFUSED = 10061;
-// What a refused NLA is reported as: the browser shows it as a refused logon.
-const HTTP_UNAUTHORIZED = 401;
-const HTTP_BAD_REQUEST = 400;
-
-export type DialFailure = { code: number; httpStatus?: number; tlsAlert?: number; wsaError?: number };
-
-// Which failure before the answer this was, in words for the console's log (docs/remote.md, 「The
-// relay」).
-export function failureReason(failure: DialFailure): string {
-  if (failure.httpStatus === HTTP_BAD_REQUEST) return "the request could not be read";
-  if (failure.httpStatus === HTTP_UNAUTHORIZED) return "the desktop refused the credentials";
-  if (failure.wsaError === WSA_CONNECTION_REFUSED) return "the desktop did not accept the connection";
-  if (failure.code === NEGOTIATION_ERROR) return "the negotiation or its TLS handshake failed";
-
-  return `failure ${JSON.stringify(failure)}`;
-}
-
-// Dials the RDP server with Bun's sockets: the X.224 request in the clear, one TPKT confirm back,
-// then TLS on the same connection without checking the certificate — the peer is this machine,
-// and its certificate is its own self-signed one. Where the server chose NLA and the relay was given
-// credentials, CredSSP runs next, before the browser hears anything.
-export const dialRdp: Dial = (target, request, handlers, nla) => {
-  let plain: Bun.Socket<undefined> | undefined;
-  let secure: Bun.Socket<undefined> | undefined;
-  let received = new Uint8Array();
-  let settled = false;
-  let ended = false;
-
-  function fail(failure: DialFailure): void {
-    if (settled) return;
-
-    settled = true;
-    handlers.failed(failure);
-    stop();
-  }
-
-  function stop(): void {
-    if (ended) return;
-
-    ended = true;
-    secure?.end();
-    plain?.end();
-  }
-
-  function succeed(confirm: Uint8Array, certificate: Uint8Array): void {
-    settled = true;
-    handlers.ready(confirm, certificate);
-  }
-
-  function upgrade(socket: Bun.Socket<undefined>, confirm: Uint8Array): void {
-    const authenticate = nla && selectedProtocol(confirm) === PROTOCOL_HYBRID ? nla : null;
-    let credssp: ReturnType<typeof createNlaClient> | null = null;
-    let certificate = new Uint8Array();
-    let pending = new Uint8Array();
-
-    const [, tls] = socket.upgradeTLS<undefined>({
-      tls: { rejectUnauthorized: false },
-      socket: {
-        // The certificate is taken whether or not it verifies: the peer is this machine with its own
-        // self-signed certificate, and Bun reports such a handshake as unauthorized even with
-        // verification off. A handshake that did not finish shows no certificate at all.
-        handshake(peer) {
-          const x509 = peer.getPeerX509Certificate?.();
-
-          if (!x509) {
-            fail({ code: NEGOTIATION_ERROR });
-
-            return;
-          }
-
-          certificate = new Uint8Array(x509.raw);
-
-          if (!authenticate) {
-            succeed(confirm, certificate);
-
-            return;
-          }
-
-          try {
-            const spki = new Uint8Array(x509.publicKey.export({ type: "spki", format: "der" }));
-
-            credssp = createNlaClient(authenticate, subjectPublicKey(spki));
-            peer.write(credssp.start());
-          } catch {
-            fail({ code: NEGOTIATION_ERROR });
-          }
-        },
-        data(peer, bytes) {
-          if (settled) {
-            if (!ended) handlers.data(new Uint8Array(bytes));
-
-            return;
-          }
-
-          if (!credssp) return;
-
-          pending = join(pending, new Uint8Array(bytes));
-
-          try {
-            for (let length = derLength(pending); length !== null && pending.length >= length; length = derLength(pending)) {
-              const message = pending.slice(0, length);
-
-              pending = pending.slice(length);
-
-              const step = credssp.next(message);
-
-              peer.write(step.send);
-
-              if (step.done) {
-                succeed(confirm, certificate);
-
-                return;
-              }
-            }
-          } catch (error) {
-              fail(error instanceof NlaError && error.refused ? { code: GENERAL_ERROR, httpStatus: HTTP_UNAUTHORIZED } : { code: NEGOTIATION_ERROR });
-          }
-        },
-        close() {
-          if (settled) finish();
-          else fail({ code: NEGOTIATION_ERROR });
-        },
-        error() {
-          if (settled) finish();
-          else fail({ code: NEGOTIATION_ERROR });
-        }
-      }
-    });
-
-    secure = tls;
-  }
-
-  function finish(): void {
-    if (ended) return;
-
-    stop();
-    handlers.closed();
-  }
-
-  Bun.connect<undefined>({
-    hostname: target.host,
-    port: target.port,
-    socket: {
-      open(socket) {
-        plain = socket;
-
-        // The browser left while the connection was being dialled: its end ends this one.
-        if (ended) {
-          socket.end();
-
-          return;
-        }
-
-        socket.write(request);
-      },
-      data(socket, bytes) {
-        if (secure || settled) return;
-
-        received = join(received, new Uint8Array(bytes));
-
-        let length: number | null;
-
-        try {
-          length = tpktLength(received);
-        } catch {
-          fail({ code: NEGOTIATION_ERROR });
-
-          return;
-        }
-
-        if (length !== null) upgrade(socket, received.slice(0, length));
-      },
-      close() {
-        if (!secure) fail({ code: NEGOTIATION_ERROR });
-      },
-      error() {
-        if (!secure) fail({ code: GENERAL_ERROR, wsaError: WSA_CONNECTION_REFUSED });
-      }
-    }
-  }).catch(() => fail({ code: GENERAL_ERROR, wsaError: WSA_CONNECTION_REFUSED }));
-
-  return {
-    write(bytes) {
-      if (!ended) secure?.write(bytes);
-    },
-    end: stop
-  };
-};
-
-function join(first: Uint8Array, second: Uint8Array): Uint8Array<ArrayBuffer> {
-  const out = new Uint8Array(first.length + second.length);
-
-  out.set(first);
-  out.set(second, first.length);
-
-  return out;
-}
 
 interface Relay {
   upstream?: RdpUpstream;
@@ -338,71 +76,6 @@ export function desktopPassword(): string | null {
   return configured === "" ? null : configured;
 }
 
-// A pointer channel's name: what the page makes up for one connection.
-const POINTER_ID = /^[a-z0-9]{8,40}$/;
-
-function queryOf(url: string, name: string): string | null {
-  try {
-    return new URL(url, "http://localhost").searchParams.get(name);
-  } catch {
-    return null;
-  }
-}
-
-export function pointerChannelOf(url: string): string | null {
-  const id = queryOf(url, "pointer");
-
-  return id !== null && POINTER_ID.test(id) ? id : null;
-}
-
-// The pointer sockets by channel (docs/remote.md, 「The pointer」): a desktop connection publishes
-// the shapes it reads to the channel its page named, and the page's pointer socket listens there.
-export function createPointerChannels() {
-  const listeners = new Map<string, Set<SocketPeerLike>>();
-
-  return {
-    listen(id: string, peer: SocketPeerLike): void {
-      const set = listeners.get(id) ?? new Set();
-
-      set.add(peer);
-      listeners.set(id, set);
-    },
-    leave(id: string, peer: SocketPeerLike): void {
-      const set = listeners.get(id);
-
-      set?.delete(peer);
-
-      if (set?.size === 0) listeners.delete(id);
-    },
-    publish(id: string, message: string): void {
-      for (const peer of listeners.get(id) ?? []) peer.send(message);
-    },
-    listeners
-  };
-}
-
-export type PointerChannels = ReturnType<typeof createPointerChannels>;
-
-// Every pointer shape in a PDU the server sent, as messages for the page. The pointer is read on the
-// fast path only, so a slow-path PDU, which starts with the TPKT version, is passed over.
-const TPKT_VERSION = 3;
-
-function pointerMessages(pdu: Uint8Array): string[] {
-  if (pdu[0] === TPKT_VERSION) return [];
-
-  const out: string[] = [];
-
-  for (const update of fastPathUpdates(pdu) ?? []) {
-    if (update.fragmentation !== 0 || update.compressed) continue;
-
-    const shape = readPointerUpdate(update.code, update.data);
-
-    if (shape) out.push(pointerMessage(shape));
-  }
-
-  return out;
-}
-
 // What the socket's address asks of the connection: the quality to draw at.
 export function clientInfoChange(url: string): ClientInfoChange {
   const quality = queryOf(url, "quality");
@@ -433,15 +106,7 @@ function rewriteFrame(bytes: Uint8Array, change: ClientInfoChange): Uint8Array |
 
   if (!found) return null;
 
-  const out = new Uint8Array(packets.reduce((sum, one) => sum + one.length, 0));
-  let write = 0;
-
-  for (const one of packets) {
-    out.set(one, write);
-    write += one.length;
-  }
-
-  return out;
+  return concat(packets);
 }
 
 // The client core data comes in the first frame after the handshake; a few more are searched in case
@@ -570,7 +235,6 @@ export function createDesktopSocket(deps: DesktopSocketDeps) {
     let x224: Uint8Array;
 
     try {
-      // The destination the browser names is read and never used.
       x224 = decodeRequest(bytes).x224;
     } catch (error) {
       if (!(error instanceof CleanPathError)) throw error;
@@ -701,7 +365,7 @@ export function createDesktopSocket(deps: DesktopSocketDeps) {
     return Promise.resolve();
   }
 
-  return { open, message, close, type, relays, pointers };
+  return { open, message, close, type, pointers };
 }
 
 let shared: ReturnType<typeof createDesktopSocket> | undefined;
@@ -712,38 +376,9 @@ export function desktopSocket(): ReturnType<typeof createDesktopSocket> {
   return shared;
 }
 
-// The page's pointer socket: it names its channel and only listens. A socket naming no valid
-// channel is closed at once.
-export function createPointerSocket(pointers: () => PointerChannels) {
-  const joined = new Map<string, string>();
-
-  return {
-    open(peer: SocketPeerLike): void {
-      const id = pointerChannelOf(peer.request.url);
-
-      if (id === null) {
-        peer.close(1008, "no pointer channel");
-
-        return;
-      }
-
-      joined.set(peer.id, id);
-      pointers().listen(id, peer);
-    },
-    message(): void {},
-    close(peer: SocketPeerLike): void {
-      const id = joined.get(peer.id);
-
-      joined.delete(peer.id);
-
-      if (id !== undefined) pointers().leave(id, peer);
-    }
-  };
-}
-
 const pointerSocket = createPointerSocket(() => desktopSocket().pointers);
 
-// The pointer socket as one of the console's websocket endpoints.
+// The pointer socket as one of the sidecar's websocket endpoints.
 export const desktopPointerEndpoint: SocketEndpoint = {
   claims: (path) => path === "/desktop/pointer",
   open: (peer) => pointerSocket.open(peer),
@@ -751,7 +386,7 @@ export const desktopPointerEndpoint: SocketEndpoint = {
   close: (peer) => pointerSocket.close(peer)
 };
 
-// The desktop socket as one of the console's websocket endpoints.
+// The desktop socket as one of the sidecar's websocket endpoints.
 export const desktopEndpoint: SocketEndpoint = {
   claims: (path) => path === "/desktop/socket",
   open: (peer) => desktopSocket().open(peer),

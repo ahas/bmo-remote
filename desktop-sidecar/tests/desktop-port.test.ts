@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 
-// The sidecar's settings are read when the socket's module loads, so the environment is written before it does.
+// The sidecar's settings are read when the port's module loads, so the environment is written before it does.
 process.env.BMO_REMOTE_DESKTOP_HOST = "127.0.0.1";
 process.env.BMO_REMOTE_DESKTOP_PORT = "3389";
 
-const { desktopPort } = await import("../src/remote-desktop-socket");
+const { desktopPort } = await import("../src/desktop-port");
 
 test("a stored port is the port dialled, and none stored is the setting's port", async () => {
   expect(await desktopPort(() => "3390")).toBe(3390);
