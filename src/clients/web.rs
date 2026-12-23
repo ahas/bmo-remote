@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
-use bmo_chain::{CALLER_KEY, Chain, Designed, identity_key};
 use crate::attach;
+use bmo_chain::{CALLER_KEY, Chain, Designed, identity_key};
 use config::{Config, File, FileFormat};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
