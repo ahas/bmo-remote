@@ -25,7 +25,7 @@ fn every_line_stands_in_the_units_own_namespace_with_a_subject_a_declaration_may
     let subject = line.subject.as_str();
     let service = subject.strip_prefix("service:").is_some_and(|name| !name.is_empty());
 
-    assert_eq!(namespace, "remote", "{}", line.object);
+    assert!(namespace == "remote" || subject == "service:remote", "{}", line.object);
     assert!(!id.is_empty() && !line.why.trim().is_empty(), "{}", line.object);
     assert!(service, "no person holds a line here: {subject}");
   }

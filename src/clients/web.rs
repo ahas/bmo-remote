@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use bmo_chain::{CALLER_KEY, Chain, Designed, identity_key};
+use crate::attach;
 use config::{Config, File, FileFormat};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
@@ -64,6 +65,17 @@ impl Accounts {
       http,
       told: AtomicBool::new(false),
     })
+  }
+
+  /// The unit's attachment stated at `address` under its key, asked again after `pause` while the account
+  /// service does not answer.
+  pub async fn attach(&self, address: &str, pause: Duration) -> Result<(), String> {
+    let key = identity_key(&self.data_root, NAMESPACE)?;
+
+    bmo_app_attach::Account::new(&self.address, &self.token, &key)
+      .announce_when_answered(address, &attach::offer()?, pause)
+      .await
+      .map_err(|why| why.to_string())
   }
 
   /// The unit's own key, read afresh for each call; none where no key stands.

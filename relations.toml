@@ -1,5 +1,6 @@
 # What this unit's own design allows, declared to the account service under the unit's key every time it starts
-# (docs/api.md, 「Units」). Each line's object stands in this unit's own namespace. A call under a key is judged on
+# (docs/api.md, 「Units」). Each object it gives stands in this unit's own
+# namespace; what it asks of others is at the end. A call under a key is judged on
 # `remote/screen:*` (every route and socket of the screen) for the person `Owner-Key` names, on `remote/health:root`
 # (the health) and on the console's own standing. No person holds a line of their own here: the screens reach this
 # machine's terminals and desktop, so the account service answers a person's right for a platform administrator
@@ -35,3 +36,12 @@ why = "The testbed probes the unit's health."
 #   token, and the deployment's console probe takes it and the console's credential from `console-reach`.
 # no relation: the desktop sidecar is this service's own process on the loopback and takes a token made at each
 #   start.
+
+# What this unit asks of others: the core's rights and the slots it calls, each given once its owner opens it
+# (bmo-app-sdk's `docs/attach.md`, 「Rights a service asks」).
+
+[[relation]]
+subject = "service:remote"
+relation = "member"
+object = "web/account-service:root"
+why = "remote calls the account service under its own key"

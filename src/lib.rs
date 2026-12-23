@@ -3,6 +3,7 @@
 //! (`docs/remote.md`, `docs/api.md`).
 
 pub mod account;
+pub mod attach;
 pub mod callers;
 pub mod client;
 pub mod clients;
@@ -66,7 +67,13 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
     .map_err(|why| format!("{listen} could not be listened on: {why}"))?;
 
   if let Some(accounts) = accounts {
-    tokio::spawn(declared::keep_declared(accounts, declared::PAUSE));
+    let address = attach::address_of(listener.local_addr().map_err(|why| why.to_string())?);
+    tokio::spawn(async move {
+      declared::keep_declared(Arc::clone(&accounts), declared::PAUSE).await;
+      if let Err(why) = accounts.attach(&address, declared::PAUSE).await {
+        eprintln!("bmo-remote: the attachment was not stated: {why}");
+      }
+    });
   }
 
   // Both roads answer this router: the address configured, and the machine's socket beside its port.
