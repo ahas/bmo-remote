@@ -31,7 +31,7 @@ structure (archive document #301, 「원칙」).
   the calls this repository makes, so it can be swapped for that service's own client.
 - **Dependencies:** crates from the registry pinned in `Cargo.toml`, and among other repositories only the
   base libraries `bmo-app-transport`, `bmo-chain`, `bmo-chat`, `bmo-chat-client`, `bmo-console-face`, `bmo-ui` and
-  `bmo-markup`. A call that does reach another unit travels over HTTP on the road the transport gives it.
+  `bmo-text`. A call that does reach another unit travels over HTTP on the road the transport gives it.
 - **The plumbing knows no route.** A route or a socket registers itself beside its own answer; adding one
   changes no file but its own.
 - **The relay is a transparent pipe.** It never runs an RDP connection of its own; it rewrites and reads only
