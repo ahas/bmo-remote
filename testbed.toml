@@ -104,3 +104,15 @@ sed -n 's/^WEB_TOKEN=\(.*\)/header = "Authorization: Bearer \1"/p' "$accounts" |
 [artifact]
 keep = ["client/dist", "desktop-sidecar/src", "desktop-sidecar/remote", "desktop-sidecar/package.json", "settings.toml"]
 runtimes = ["bun"]
+
+# The lines an earlier install wrote into the console's environment, which finds this service by its attachment:
+# taken out once the service answers.
+[[deploy.step]]
+id = "retired-console-lines"
+phase = "after-health"
+command = '''
+set -eu
+console="${BMO_DATA_DIR:-$HOME/.local/share/bmo/data}/env/web-console.env"
+[ -f "$console" ] || exit 0
+sed -i --follow-symlinks -e '/^REMOTE_ADDRESS=/d' -e '/^REMOTE_TOKEN=/d' "$console"
+'''

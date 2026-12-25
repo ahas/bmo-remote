@@ -72,13 +72,3 @@ path = "{{data_root}}/remote/remote.db"
 [console]
 token = "{{token.remote.console}}"
 """
-
-[[line]]
-file = "env/web-console.env"
-key = "REMOTE_ADDRESS"
-value = "http://127.0.0.1:{{port.remote.server}}"
-
-[[line]]
-file = "env/web-console.env"
-key = "REMOTE_TOKEN"
-value = "{{token.remote.console}}"
