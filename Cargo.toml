@@ -26,6 +26,8 @@ async-trait = "0.1.92"
 # unit it calls.
 bmo-app-attach = { path = "../../base/app-sdk/crates/attach" }
 bmo-app-transport = { path = "../../base/app-sdk/crates/transport", features = ["serve"] }
+# The shared pieces: the API document's parts.
+bmo-app-openapi = { path = "../../base/app-sdk/crates/openapi" }
 # The console face: the manifest, the bundle's files and their guard, by bmo-ui's console plugin contract.
 bmo-console-face = { path = "../../base/chat/console-face" }
 # The unit's own key and the relations it declares to the account service.

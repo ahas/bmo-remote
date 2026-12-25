@@ -2,6 +2,7 @@
 //! and the codes it can refuse with, and its body schemas generated from the types of `wire`. `bmo-remote
 //! openapi` prints it, and the repository keeps it as `docs/openapi.json`.
 
+use bmo_app_openapi::optional_query;
 use schemars::JsonSchema;
 use schemars::generate::{SchemaGenerator, SchemaSettings};
 use serde_json::{Map, Value, json};
@@ -131,27 +132,6 @@ fn terminal_id() -> Value {
   path_parameter("terminalId", "The session's id: `t-` and lower-case letters and digits.")
 }
 
-/// The query parameters of a query type, each property one parameter.
-fn query<Query: JsonSchema>(generator: &mut SchemaGenerator) -> Vec<Value> {
-  let schema = Query::json_schema(generator).to_value();
-  let Some(properties) = schema["properties"].as_object() else {
-    return Vec::new();
-  };
-
-  properties
-    .iter()
-    .map(|(name, property)| {
-      let mut parameter = json!({ "name": name, "in": "query", "required": false, "schema": property });
-
-      if let Some(description) = property.get("description") {
-        parameter["description"] = description.clone();
-      }
-
-      parameter
-    })
-    .collect()
-}
-
 /// Every route the service answers, in the order `docs/api.md` lists them.
 fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
   vec![
@@ -220,7 +200,7 @@ fn operations(generator: &mut SchemaGenerator) -> Vec<Operation> {
       id: "listTerminals",
       tag: "terminals",
       summary: "The terminal sessions, in the order they began.",
-      parameters: query::<TerminalsQuery>(generator),
+      parameters: optional_query::<TerminalsQuery>(generator),
       body: None,
       answers: vec![(200, json_answer::<TerminalPage>(generator))],
       codes: &["unauthorized", "bad-request", "failed"],

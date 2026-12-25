@@ -1,7 +1,6 @@
 //! What this unit states of itself as it serves (bmo-app-sdk's `docs/attach.md`): the console section that opens its screen.
 
 use std::collections::BTreeMap;
-use std::net::{Ipv4Addr, SocketAddr};
 
 use bmo_app_attach::{Offer, Section, SectionDefault};
 use serde_json::Value;
@@ -47,13 +46,4 @@ pub fn offer() -> Result<Offer, String> {
     removal: None,
     words: BTreeMap::new(),
   })
-}
-
-/// The address a service listening at `listening` states: one listening everywhere is called on the loopback.
-pub fn address_of(mut listening: SocketAddr) -> String {
-  if listening.ip().is_unspecified() {
-    listening.set_ip(Ipv4Addr::LOCALHOST.into());
-  }
-
-  format!("http://{listening}")
 }

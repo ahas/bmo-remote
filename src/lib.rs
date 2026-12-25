@@ -67,7 +67,7 @@ pub async fn serve(settings: Settings) -> Result<(), String> {
     .map_err(|why| format!("{listen} could not be listened on: {why}"))?;
 
   if let Some(accounts) = accounts {
-    let address = attach::address_of(listener.local_addr().map_err(|why| why.to_string())?);
+    let address = bmo_app_attach::address_of(listener.local_addr().map_err(|why| why.to_string())?);
     tokio::spawn(async move {
       declared::keep_declared(Arc::clone(&accounts), declared::PAUSE).await;
       if let Err(why) = accounts.attach(&address, declared::PAUSE).await {
