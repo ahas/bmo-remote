@@ -34,8 +34,8 @@
 
         <p v-if="failure !== ''" role="alert" class="shrink-0 border-b border-default px-4 py-2 text-sm text-error">{{ failure }}</p>
 
-        <div v-if="state.tabs.length === 0" class="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-muted">
-          <p class="text-sm">{{ $t("remote.status.no_sessions") }}</p>
+        <div v-if="state.tabs.length === 0" class="flex flex-1 flex-col items-center justify-center gap-4 p-4">
+          <EmptyState :text="$t('remote.status.no_sessions')" />
           <div class="flex flex-wrap justify-center gap-2">
             <UButton icon="i-material-symbols-terminal" :label="$t('remote.action.new_terminal')" :loading="creating" @click="createTerminal()" />
             <UButton color="neutral" variant="outline" icon="i-material-symbols-desktop-windows-outline" :label="$t('remote.title.desktop')" @click="update(openTab(state, DESKTOP_TAB))" />
