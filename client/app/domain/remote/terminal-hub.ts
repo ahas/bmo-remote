@@ -440,8 +440,8 @@ function createEntry(id: string, t: Translate): TerminalEntry {
     scrollback: 5000,
     // While the program has the mouse, Option+drag selects on macOS as Shift+drag does elsewhere.
     macOptionClickForcesSelection: true,
-    // Without this an Alt+click or Option+click sends the program arrow keys.
-    altClickMovesCursor: false,
+    // On macOS an Option+click would send the program arrow keys, and Option is what selects there.
+    altClickMovesCursor: !navigator.platform.startsWith("Mac"),
     // A link a program wrote as a hyperlink (OSC 8) opens in a new tab when it is clicked.
     linkHandler: { activate: (_event, uri) => openLink(uri) }
   });

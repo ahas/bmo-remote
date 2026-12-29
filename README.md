@@ -14,7 +14,8 @@ on, as `docs/api.md` states.
 The testbed's `personal-data` check reads every tracked file for a mail address, a home path, a telephone
 number, a token and a private network address (`PERSONAL-DATA.md`). The tests in `tests/` are one test target,
 `tests/main.rs`, each file of tests a module of it: a picture pasted into a terminal session, kept as a file of
-the session's own and gone with it, `tests/pastes.rs`; and the console face, `tests/console.rs`: the manifest
+the session's own and gone with it, `tests/pastes.rs`; where a terminal's pointer goes, as its socket answers
+it, `tests/mouse.rs`; and the console face, `tests/console.rs`: the manifest
 the service serves read through bmo-ui's own reading on the release the client vendors, the service's
 declaration and credentials wired to bmo-chat's console face, the console's credential and the reader's role
 asked where the screen needs them, and the service's own token refused on the face and taken on the screen's

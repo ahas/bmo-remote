@@ -1,7 +1,7 @@
 import type { Terminal } from "@xterm/xterm";
 
 import { createPressWrite } from "./terminal-clipboard-write";
-import { holdsControlCharacters, isTerminalSelection, stripTrailingSpaces } from "./terminal-copy-rules";
+import { SELECTION_REPLY_MS, holdsControlCharacters, isTerminalSelection, stripTrailingSpaces } from "./terminal-copy-rules";
 import { terminalSettings } from "./terminal-settings";
 
 // Copy and paste for the remote terminal (docs/remote.md, 「The terminal interface」).
@@ -9,7 +9,8 @@ import { terminalSettings } from "./terminal-settings";
 // xterm turns the browser's own selection off and draws its own, which never reaches the
 // clipboard, and it sends Ctrl+C to the shell as an interrupt — so on Windows and Linux there is no
 // way to copy at all. This adds:
-// - copying a selection the moment it is made, through a clipboard write opened on the press;
+// - copying a selection the moment it is made, where copy on select is on, through a clipboard write opened
+//   on the press;
 // - Ctrl+Shift+C / Ctrl+Insert to copy, Ctrl+Shift+V / Shift+Insert to paste (macOS's Cmd+C and
 //   Cmd+V stay xterm's);
 // - OSC 52, how a program in the terminal (nvim's `"+y`, tmux's copy mode) asks for the clipboard.
@@ -25,9 +26,6 @@ import { terminalSettings } from "./terminal-settings";
 
 // The largest OSC 52 payload taken for the clipboard (base64 characters).
 const OSC52_MAX_PAYLOAD = 1_000_000;
-
-// How long after the button is let go a copy may still fill the press's write: tmux answers a drag with OSC 52.
-const PRESS_WRITE_LINGER_MS = 3_000;
 
 function isCopyShortcut(event: KeyboardEvent): boolean {
   if (event.code === "KeyC") return event.ctrlKey && event.shiftKey;
@@ -231,6 +229,8 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
       return;
     }
 
+    held = true;
+    kept = "";
     clearTimeout(pressWriteExpiry);
     // Dropped first, so the flush does not fill the write of an earlier press.
     pressWrite.drop();
@@ -245,27 +245,16 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
     if (event.button !== 0) return;
 
     document.removeEventListener("mouseup", onDragEnd, true);
-    pressWriteExpiry = setTimeout(pressWrite.drop, PRESS_WRITE_LINGER_MS);
+    held = false;
+    releasedAt = performance.now();
+    // tmux answers a drag with OSC 52 after the release, which still fills the press's write.
+    pressWriteExpiry = setTimeout(pressWrite.drop, SELECTION_REPLY_MS);
     copySettledSelection();
   }
 
   // The other buttons, whose release a context menu may take, are heard on the terminal alone.
   function onMouseUp(event: MouseEvent): void {
     if (event.button !== 0) copySettledSelection();
-  }
-
-  function onLeftDown(event: MouseEvent): void {
-    if (event.button !== 0) return;
-
-    held = true;
-    kept = "";
-  }
-
-  function onLeftUp(event: MouseEvent): void {
-    if (event.button !== 0 || !held) return;
-
-    held = false;
-    releasedAt = performance.now();
   }
 
   // The browser's own copy (Cmd+C on macOS), where it would not give what the settings ask.
@@ -364,13 +353,9 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   host.addEventListener("mousedown", onMouseDown, true);
   host.addEventListener("paste", onPaste, true);
   host.addEventListener("copy", onCopy, true);
-  host.addEventListener("mousedown", onLeftDown, true);
-  document.addEventListener("mouseup", onLeftUp, true);
 
   function detach(): void {
     host.removeEventListener("copy", onCopy, true);
-    host.removeEventListener("mousedown", onLeftDown, true);
-    document.removeEventListener("mouseup", onLeftUp, true);
     host.removeEventListener("paste", onPaste, true);
     term.attachCustomKeyEventHandler(() => true);
     host.removeEventListener("mouseup", onMouseUp);

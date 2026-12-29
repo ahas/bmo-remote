@@ -100,3 +100,35 @@ test("a middle click handed to the program after its release leaves the next one
   expect(seen).toEqual(["mousedown", "mouseup", "mousedown", "mouseup"]);
   detach();
 });
+
+test("with the default settings the right and middle buttons ask nothing and no event is blocked", async () => {
+  const host = Object.assign(new EventTarget(), { contains: () => true });
+  let asked = 0;
+
+  useTerminalSettings().change(DEFAULT_TERMINAL_SETTINGS);
+
+  const detach = attachTerminalMouse({ onWriteParsed: () => ({ dispose() {} }) } as unknown as Terminal, {
+    host: host as unknown as HTMLElement,
+    ask: async () => {
+      asked += 1;
+
+      return null;
+    },
+    copySelection() {},
+    pasteText: async () => {},
+    onTerminalSelection: () => () => {},
+    clipboardBlocked() {}
+  });
+  const passed = [1, 2].flatMap((button) =>
+    ["mousedown", "mouseup", "contextmenu", "paste"].flatMap((type) =>
+      [page, host].map((target) => target.dispatchEvent(new PointerPress(type, { button })))
+    )
+  );
+
+  // Past the timers a release sets.
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(passed).not.toContain(false);
+  expect(asked).toBe(0);
+  detach();
+});

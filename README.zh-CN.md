@@ -13,7 +13,7 @@ remote-desktop` 用于查看和设置中继所连接的端口。在其他单元�
 测试平台的 `personal-data` 检查会扫描所有被跟踪的文件，查找邮件地址、主目录路径、电话号码、令牌和私有网络地址
 (`PERSONAL-DATA.md`)。`tests/` 中的测试组成一个测试目标 `tests/main.rs`，每个测试文件都是它的一个模块，包括:
 验证粘贴到终端会话中的图片作为会话专属文件保存、并随会话
-一同删除的 `tests/pastes.rs`;以及针对控制台接口的 `tests/console.rs`。`tests/console.rs` 验证:服务提供的清单能在
+一同删除的 `tests/pastes.rs`;验证套接字如何回答终端指针去向的 `tests/mouse.rs`;以及针对控制台接口的 `tests/console.rs`。`tests/console.rs` 验证:服务提供的清单能在
 客户端 vendoring 的发行版上以 bmo-ui 自身的方式读取;服务的声明和凭据接入 bmo-chat 的控制台接口;界面需要时会要求
 控制台凭据和读者角色;服务自身的令牌在控制台接口上被拒绝，而在界面的路由上被接受。控制台接口本身的规则由其
 crate 的测试负责。测试通过 `cargo test` 运行，清单读取则用 bun 在 vendoring 的发行版文件上运行。

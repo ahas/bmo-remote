@@ -689,7 +689,7 @@ moment of connecting rather than as a failure to press past.
 
 ### Rules the interface keeps
 
-- **A selection is copied as it is made.**
+- **A selection is copied as it is made,** where copy on select is on.
   - A press of the left button opens a clipboard write, which the copied text fills once it is known, so a
     long drag and a text tmux answers with after the release are still written. A write left unfilled is
     dropped a few seconds after the release and leaves the clipboard as it was.
