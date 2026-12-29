@@ -18,6 +18,15 @@
         <span class="min-w-0 flex-1 truncate">{{ lastError }}</span>
         <UButton color="error" variant="ghost" size="sm" icon="i-material-symbols-refresh" :label="$t('remote.action.reconnect')" @click="reconnect()" />
       </div>
+      <!-- A sentence with a way out, so it wraps at a phone's width rather than being cut. -->
+      <div
+        v-else-if="clipboardBlocked"
+        role="alert"
+        class="absolute inset-x-0 top-0 z-10 flex min-h-10 items-center gap-2 border-b border-white/10 bg-black/85 px-3 py-2 text-sm text-warning"
+      >
+        <UIcon name="i-material-symbols-content-paste-off" class="size-4 shrink-0" />
+        <span class="min-w-0 break-keep">{{ $t("remote.status.clipboard_blocked", { keys: pasteKeys }) }}</span>
+      </div>
       <div
         v-else-if="statusLabel"
         role="status"
@@ -76,7 +85,28 @@ const statusLabel = computed(() => {
   }
 });
 
-// The owner's choice of the extra keys, made in the view's menu; no choice follows the screen's width.
+// A refused read of the clipboard is told for a few seconds, with the key that pastes without one.
+const CLIPBOARD_NOTICE_MS = 6000;
+
+const clipboardBlocked = ref(false);
+const pasteKeys = /Mac|iP(hone|ad)/.test(navigator.platform) ? "Cmd+V" : "Ctrl+Shift+V";
+let clipboardNotice: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+  () => session.value?.clipboardRefusals.value,
+  (count, before) => {
+    // A panel that comes to a session already refused once says nothing of it.
+    if (before === undefined || !count || count <= before) return;
+
+    clipboardBlocked.value = true;
+    clearTimeout(clipboardNotice);
+    clipboardNotice = setTimeout(() => {
+      clipboardBlocked.value = false;
+    }, CLIPBOARD_NOTICE_MS);
+  }
+);
+
+// The owner's choice of the extra keys, made in the terminal's settings; no choice follows the screen's width.
 const narrow = useNarrow();
 const extraKeys = useTerminalExtraKeys();
 const showExtraKeys = computed(() => extraKeys.choice.value ?? narrow.value);
@@ -134,6 +164,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+  clearTimeout(clipboardNotice);
   stopWatchingKeyboard?.();
 });
 </script>

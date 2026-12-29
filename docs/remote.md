@@ -109,6 +109,8 @@
     | Type | From | Meaning |
     |---|---|---|
     | `resize` | browser | the terminal's new columns and rows |
+    | `mouse` | browser | asks where the session's pointer goes, and for the paste buffer where it says so |
+    | `mouse` | service | whether the program uses the mouse, whether the pane shows its history, and the buffer asked for |
     | `ready` | service | the attach client stands; carries the id and the size |
     | `exit` | service | the session has ended |
     | `error` | service | what went wrong, as a code and an English sentence |
@@ -695,6 +697,17 @@ moment of connecting rather than as a failure to press past.
   - While the program in the terminal uses the mouse, a drag goes to it, and Shift+drag (Option+drag on
     macOS) selects and copies instead.
   - A text the browser refuses is kept and written on the next press.
+- **The settings are the browser's.** The right and middle clicks, copy on select, the asking before a paste and
+  the stripping of line ends are kept together under one key of the browser's storage; font size, padding and
+  the extra keys each under their own. A value that cannot be read falls to its default.
+- **A click the program uses is the program's.** tmux keeps mouse reporting on, so the service is asked whether
+  the pane's program uses the mouse (「The terminal socket」); where it does, the right and middle clicks
+  reach it and nothing else happens. With the default settings nothing is asked.
+  - A middle click that is to be dropped or asked about is held until the service answers, and handed on
+    unchanged where the answer does not come in time.
+  - While the pane shows its history, no click pastes.
+- **A selection tmux made is selected again** in the browser's terminal where copy on select is off or the
+  right click extends, since tmux ends its own with the drag.
 - **A swipe always reaches the program as wheel events.**
   - The terminal area takes the whole gesture for itself: the browser is told not to pan or zoom there, so
     it never cancels the touch as a page scroll.

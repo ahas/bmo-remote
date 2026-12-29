@@ -1,6 +1,10 @@
 {
   "remote": {
     "title": {
+      "terminal_settings": "终端设置",
+      "settings_screen": "显示",
+      "settings_clipboard": "复制和粘贴",
+      "settings_mouse": "鼠标",
       "remote": "远程",
       "desktop": "桌面",
       "remote_desktop": "远程 · 桌面",
@@ -8,6 +12,14 @@
       "terminal_page": "远程 · {name}"
     },
     "label": {
+      "copy_on_select": "选中即复制",
+      "strip_trailing_spaces": "复制时去除行尾空格",
+      "confirm_paste": "粘贴控制字符前确认",
+      "right_click": "右键单击",
+      "middle_click": "中键单击",
+      "click_none": "无",
+      "click_paste": "粘贴",
+      "click_extend": "扩展选区",
       "extra_keys": "辅助键",
       "font_size": "字号",
       "input_mode": "操作方式",
@@ -31,6 +43,7 @@
       "user": "用户"
     },
     "action": {
+      "paste": "粘贴",
       "connect": "连接",
       "disconnect": "断开",
       "end": "结束",
@@ -54,6 +67,7 @@
       "key_up": "上"
     },
     "status": {
+      "clipboard_blocked": "浏览器阻止了读取剪贴板。请按 {keys} 粘贴。",
       "connecting": "正在连接",
       "connection_ended": "连接已结束",
       "no_sessions": "没有已打开的会话",
@@ -66,6 +80,7 @@
       "waking": "正在唤醒 · 第 {tries} 次重试，已过 {seconds} 秒"
     },
     "message": {
+      "paste_control": "要粘贴的文本包含控制字符。要粘贴吗？",
       "disconnect_desktop": "桌面会话会继续保留在这台设备上。",
       "end_many": "其中正在运行的程序也会全部结束。",
       "end_one": "其中正在运行的程序也会全部结束。"

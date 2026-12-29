@@ -1,6 +1,8 @@
 import type { Terminal } from "@xterm/xterm";
 
 import { createPressWrite } from "./terminal-clipboard-write";
+import { holdsControlCharacters, isTerminalSelection, stripTrailingSpaces } from "./terminal-copy-rules";
+import { terminalSettings } from "./terminal-settings";
 
 // Copy and paste for the remote terminal (docs/remote.md, 「The terminal interface」).
 //
@@ -18,6 +20,8 @@ import { createPressWrite } from "./terminal-clipboard-write";
 //   caller, which keeps it as a file on that machine, and the file's path is pasted as words, the way a file
 //   dropped on a terminal arrives. Ctrl+V, which xterm sends the program as a key, is read the same way where the
 //   browser lets the page read the clipboard, and is the key it always was where the clipboard holds no picture.
+// - the owner's settings (terminal-settings.ts): whether a selection is copied as it is made, whether blanks at
+//   line ends are copied, and whether a paste holding control characters is asked about.
 
 // The largest OSC 52 payload taken for the clipboard (base64 characters).
 const OSC52_MAX_PAYLOAD = 1_000_000;
@@ -98,13 +102,30 @@ export interface TerminalClipboardOptions {
   // Keeps a pasted picture where the program in the terminal can open it, and answers the file's path there, or
   // null where it could not be kept.
   keepPicture: (picture: Blob) => Promise<string | null>;
+  // Asks whether a text holding control characters is to be pasted.
+  confirmPaste: () => Promise<boolean>;
 }
 
-export function attachTerminalClipboard(term: Terminal, options: TerminalClipboardOptions): () => void {
-  const { host, keepPicture } = options;
+export interface TerminalClipboard {
+  // Copies what is selected, or what was selected and not copied.
+  copySelection: () => void;
+  // Pastes a text, asked about first where the settings say so.
+  pasteText: (text: string) => Promise<void>;
+  // Calls `listener` with the text of every selection tmux hands over, until the returned function is called.
+  onTerminalSelection: (listener: (text: string) => void) => () => void;
+  detach: () => void;
+}
+
+export function attachTerminalClipboard(term: Terminal, options: TerminalClipboardOptions): TerminalClipboard {
+  const { host, keepPicture, confirmPaste } = options;
 
   // Text the clipboard refused for want of a gesture, tried again on the next press.
   let deferred: string | null = null;
+  // A selection made while selections are not copied, for the copy shortcuts.
+  let kept = "";
+  let held = false;
+  let releasedAt = -Infinity;
+  const selectionListeners = new Set<(text: string) => void>();
 
   const pressWrite = createPressWrite();
   let pressWriteExpiry: ReturnType<typeof setTimeout> | undefined;
@@ -149,10 +170,15 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
     }
   }
 
+  function tidied(text: string): string {
+    return terminalSettings().stripTrailingSpaces ? stripTrailingSpaces(text) : text;
+  }
+
   function copySelection(): void {
     const selection = term.getSelection();
+    const text = selection ? tidied(selection) : kept;
 
-    if (selection) copyOrDefer(selection);
+    if (text) copyOrDefer(text);
   }
 
   // A text that could not be written is kept; dropping it would lose what the owner thinks is copied.
@@ -176,7 +202,16 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   function onOsc52(data: string): boolean {
     const text = decodeOsc52(data);
 
-    if (text !== null) copyOrDefer(text);
+    if (text === null) return true;
+
+    if (!isTerminalSelection(data, held, performance.now() - releasedAt)) {
+      copyOrDefer(text);
+    } else {
+      for (const listener of selectionListeners) listener(text);
+
+      if (terminalSettings().copyOnSelect) copyOrDefer(tidied(text));
+      else kept = tidied(text);
+    }
 
     // Handled, so the sequence ends here.
     return true;
@@ -185,7 +220,7 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   function copySettledSelection(): void {
     // xterm settles the selection on the document's mouseup, so this waits one tick.
     setTimeout(() => {
-      if (term.hasSelection()) copySelection();
+      if (terminalSettings().copyOnSelect && term.hasSelection()) copySelection();
     }, 0);
   }
 
@@ -219,6 +254,41 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
     if (event.button !== 0) copySettledSelection();
   }
 
+  function onLeftDown(event: MouseEvent): void {
+    if (event.button !== 0) return;
+
+    held = true;
+    kept = "";
+  }
+
+  function onLeftUp(event: MouseEvent): void {
+    if (event.button !== 0 || !held) return;
+
+    held = false;
+    releasedAt = performance.now();
+  }
+
+  // The browser's own copy (Cmd+C on macOS), where it would not give what the settings ask.
+  function onCopy(event: ClipboardEvent): void {
+    const selection = term.getSelection();
+
+    if (selection && !terminalSettings().stripTrailingSpaces) return;
+
+    const text = selection ? tidied(selection) : kept;
+
+    if (!text || !event.clipboardData) return;
+
+    event.clipboardData.setData("text/plain", text);
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  async function pasteText(text: string): Promise<void> {
+    if (terminalSettings().confirmPaste && holdsControlCharacters(text) && !(await confirmPaste())) return;
+
+    term.paste(text);
+  }
+
   // A picture kept on the terminal's machine arrives as its path, pasted as words.
   async function pastePicture(picture: Blob): Promise<void> {
     const path = await keepPicture(picture).catch(() => null);
@@ -229,12 +299,14 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   // The browser's own paste, taken before xterm where it holds a picture; a paste of words is xterm's as before.
   function onPaste(event: ClipboardEvent): void {
     const picture = pastedPicture(event.clipboardData?.items);
+    const text = event.clipboardData?.getData("text/plain") ?? "";
+    const asked = picture === null && terminalSettings().confirmPaste && holdsControlCharacters(text);
 
-    if (picture === null) return;
+    if (picture === null && !asked) return;
 
     event.preventDefault();
     event.stopPropagation();
-    void pastePicture(picture);
+    void (picture === null ? pasteText(text) : pastePicture(picture));
   }
 
   // Ctrl+V with the clipboard read by the page: a picture on it is kept and its path pasted, and with none the key
@@ -291,8 +363,14 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   host.addEventListener("keydown", flushDeferred, true);
   host.addEventListener("mousedown", onMouseDown, true);
   host.addEventListener("paste", onPaste, true);
+  host.addEventListener("copy", onCopy, true);
+  host.addEventListener("mousedown", onLeftDown, true);
+  document.addEventListener("mouseup", onLeftUp, true);
 
-  return () => {
+  function detach(): void {
+    host.removeEventListener("copy", onCopy, true);
+    host.removeEventListener("mousedown", onLeftDown, true);
+    document.removeEventListener("mouseup", onLeftUp, true);
     host.removeEventListener("paste", onPaste, true);
     term.attachCustomKeyEventHandler(() => true);
     host.removeEventListener("mouseup", onMouseUp);
@@ -302,5 +380,15 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
     host.removeEventListener("keydown", flushDeferred, true);
     host.removeEventListener("mousedown", onMouseDown, true);
     osc52Handler.dispose();
-  };
+  }
+
+  function onTerminalSelection(listener: (text: string) => void): () => void {
+    selectionListeners.add(listener);
+
+    return () => {
+      selectionListeners.delete(listener);
+    };
+  }
+
+  return { copySelection, pasteText, onTerminalSelection, detach };
 }

@@ -118,6 +118,15 @@ struct Ran {
   stderr: String,
 }
 
+/// Where a session's pointer goes (`docs/api.md`, 「The terminal socket」).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct MouseState {
+  /// The program in the pane asked for the mouse.
+  pub program: bool,
+  /// The pane is showing its history rather than the program.
+  pub scrolled: bool,
+}
+
 /// The service's tmux server: its socket, its configuration file, the account's login shell and the
 /// environment every tmux client is started with.
 #[derive(Debug)]
@@ -367,6 +376,30 @@ impl Tmux {
     }
 
     self.find(id).await
+  }
+
+  /// Where the pointer goes in the session `id`, which stands.
+  pub async fn mouse_state(&self, id: &str) -> Result<MouseState, TmuxError> {
+    let target = format!("={id}:");
+    let said = self
+      .must(&["display-message", "-p", "-t", &target, "#{mouse_any_flag} #{pane_in_mode}"])
+      .await?;
+    // `pane_in_mode` counts the modes the pane is in.
+    let mut flags = said.split_whitespace().map(|flag| flag != "0");
+
+    match (flags.next(), flags.next()) {
+      (Some(program), Some(scrolled)) => Ok(MouseState { program, scrolled }),
+      _ => Err(TmuxError(format!("tmux told no mouse state of session {id}: {said:?}"))),
+    }
+  }
+
+  /// The text of the newest paste buffer, or none where the server holds no buffer.
+  pub async fn buffer(&self) -> Result<Option<String>, TmuxError> {
+    if self.must(&["list-buffers", "-F", "#{buffer_name}"]).await?.is_empty() {
+      return Ok(None);
+    }
+
+    self.must(&["show-buffer"]).await.map(Some)
   }
 
   /// Ends the session and every program in it; false where it does not stand.

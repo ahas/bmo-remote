@@ -1,6 +1,10 @@
 {
   "remote": {
     "title": {
+      "terminal_settings": "Terminal settings",
+      "settings_screen": "Display",
+      "settings_clipboard": "Copy and paste",
+      "settings_mouse": "Mouse",
       "remote": "Remote",
       "desktop": "Desktop",
       "remote_desktop": "Remote · Desktop",
@@ -8,6 +12,14 @@
       "terminal_page": "Remote · {name}"
     },
     "label": {
+      "copy_on_select": "Copy on select",
+      "strip_trailing_spaces": "Strip trailing spaces on copy",
+      "confirm_paste": "Confirm pasting control characters",
+      "right_click": "Right click",
+      "middle_click": "Middle click",
+      "click_none": "None",
+      "click_paste": "Paste",
+      "click_extend": "Extend selection",
       "extra_keys": "Extra keys",
       "font_size": "Font size",
       "input_mode": "Input mode",
@@ -31,6 +43,7 @@
       "user": "User"
     },
     "action": {
+      "paste": "Paste",
       "connect": "Connect",
       "disconnect": "Disconnect",
       "end": "End",
@@ -54,6 +67,7 @@
       "key_up": "Up"
     },
     "status": {
+      "clipboard_blocked": "The browser blocked reading the clipboard. Paste with {keys}.",
       "connecting": "Connecting",
       "connection_ended": "The connection has ended",
       "no_sessions": "No open sessions",
@@ -66,6 +80,7 @@
       "waking": "Waking the desktop · try {tries} again, {seconds} seconds passed"
     },
     "message": {
+      "paste_control": "The text holds control characters. Paste it?",
       "disconnect_desktop": "The desktop session stays on the machine.",
       "end_many": "Every program running in them is ended too.",
       "end_one": "Every program running in it is ended too."

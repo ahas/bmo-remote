@@ -57,8 +57,8 @@ language pack, named here by key where a label matters.
   (`remote.label.menu`), at the tab bar's right end, holds what is done with the shown view and how it is
   shown.
 - Its first group is the whole-window view (`remote.action.fullscreen`), while the view stands in the page, and
-  a window of its own (`remote.action.open_window`); under them, the shown view's own settings — a terminal's,
-  or the desktop's connection settings.
+  a window of its own (`remote.action.open_window`); under them, the shown view's own settings — the terminal
+  settings (`remote.title.terminal_settings`), or the desktop's connection settings.
 - On a touch screen a keyboard button (raising the phone's keyboard) stands beside the menu as an icon
   button over a terminal and over the desktop alike, since a menu would take focus from the view before the
   keyboard could be raised in it.
@@ -83,9 +83,15 @@ language pack, named here by key where a label matters.
   its legend at 12 pixels, set on the key itself, since bmo-ui draws its own step below 14 pixels at 14: the
   owner's size for this row, under the console's 14-pixel floor. A key drawn as a mark rather than a word — the arrows, Enter, Backspace and
   Shift — carries its Material Symbols mark, and every key carries a name a reader hears.
-- Its settings in the view's menu are the extra-keys row (`remote.label.extra_keys`) as a check, and the font
-  size (`remote.label.font_size`) and the padding (`remote.label.padding`) as submenus. The extra-keys choice
-  is one for the browser, shared by every terminal; with none made, the row follows the screen's width.
+- **Its settings** are one window the view's menu opens, a centred dialog at every width, each choice applied
+  as it is made:
+  - the display: the font size, the padding and the extra-keys row;
+  - copy and paste: whether a selection is copied as it is made, whether blanks at line ends are stripped, and
+    whether a paste holding control characters is asked about;
+  - the mouse: the right click (nothing, paste, extend the selection) and the middle click (nothing, paste).
+- Every choice is one for the browser, shared by every terminal. The defaults leave the right click to the
+  browser, the middle click pasting and a selection copied; with no choice of the extra keys made, the row
+  follows the screen's width.
 - The shown terminal holds the keyboard: it takes focus as soon as it is the view on screen, so a key pressed
   without clicking into it first reaches the shell, and Escape reaches the shell rather than closing
   anything on the screen. On a touch screen it takes no focus, which would raise the keyboard over a
@@ -99,6 +105,8 @@ language pack, named here by key where a label matters.
   while it connects; a lost connection is retried by itself, and a failure offers
   `remote.action.reconnect`. The line's button is the component library's small button at its own size,
   and the line is as tall as leaves it room above and below, 40 pixels.
+- A browser that refuses the page a read of the clipboard is told of on that line for a few seconds, with the
+  keys that paste without one; this sentence wraps rather than being cut.
 - A session that ends by itself leaves the bar with its tab.
 
 ## The desktop tab

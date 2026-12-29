@@ -123,6 +123,8 @@ socket is open (`docs/remote.md`, 「The terminal socket」).
 | Message | Direction | Fields |
 |---|---|---|
 | `resize` | browser to service | `cols`, `rows` |
+| `mouse` | browser to service | `id`, a number of the browser's own for the question; `buffer: true` where the paste buffer is asked for too |
+| `mouse` | service to browser | `id` as asked; `program`, the pane's program uses the mouse; `scrolled`, the pane shows its history; `buffer`, the newest paste buffer's text, where asked for and one is held. No answer where tmux cannot say |
 | `ready` | service to browser | `id`, `cols`, `rows` |
 | `exit` | service to browser | none: the session ended |
 | `error` | service to browser | `code` and an English `message`, and `reason` where the code names one |

@@ -23,20 +23,14 @@
         <UButton color="neutral" variant="ghost" size="sm" square icon="i-material-symbols-more-vert" :aria-label="$t('common.action.more')" />
       </UTooltip>
     </UDropdownMenu>
+
+    <RemoteTerminalSettings v-if="props.view === 'terminal'" v-model:open="settingsOpen" />
   </div>
 </template>
 
 <script setup lang="ts">
 import { DESKTOP_QUALITY_CHOICES, DESKTOP_SIZE_CHOICES, DESKTOP_TOUCH_CHOICES, useRemoteDesktop } from "../domain/remote/desktop-hub";
-import {
-  TERMINAL_FONT_SIZES,
-  TERMINAL_PADDINGS,
-  claimTerminalKeyboard,
-  raiseTerminalKeyboard,
-  useTerminalExtraKeys,
-  useTerminalFontSize,
-  useTerminalPadding
-} from "../domain/remote/terminal-hub";
+import { claimTerminalKeyboard, raiseTerminalKeyboard } from "../domain/remote/terminal-hub";
 import { TOUCH_QUERY } from "bmo-ui/app/domain/prompt";
 import { useNarrow } from "bmo-ui/app/domain/screen";
 
@@ -53,20 +47,17 @@ interface Props {
 const props = withDefaults(defineProps<Props>(), { views: () => [] });
 
 const touch = useNarrow(TOUCH_QUERY);
-const narrow = useNarrow();
 const { t } = useI18n();
 const { settings, setSettings, status, showKeyboard } = useRemoteDesktop();
-const fontSize = useTerminalFontSize();
-const padding = useTerminalPadding();
-const extraKeys = useTerminalExtraKeys();
+const settingsOpen = ref(false);
 
 // A menu that has gone gives focus back to the button that opened it, and over a terminal that is
 // the wrong place for it: the keyboard's home on that view is the terminal, and a key pressed next
 // would otherwise reach the page instead of the shell. So the terminal is asked for it first, and
 // only where it takes it is the return called off. Over the desktop no terminal is shown, nothing
-// is taken, and the return stands.
+// is taken, and the return stands. A menu closing for the settings window leaves focus to the window.
 function closeAutoFocus(event: Event): void {
-  if (claimTerminalKeyboard()) event.preventDefault();
+  if (settingsOpen.value || claimTerminalKeyboard()) event.preventDefault();
 }
 
 // The phone's keyboard goes into the shown view: the desktop's own input, or the shown terminal.
@@ -76,10 +67,6 @@ function raiseKeyboard(): void {
 }
 
 const content = { align: "end" as const, collisionPadding: 12, onCloseAutoFocus: closeAutoFocus };
-
-const extraKeysShown = computed(() => extraKeys.choice.value ?? narrow.value);
-
-onMounted(() => extraKeys.restore());
 
 function choices<V>(list: readonly { value: V; label: string }[], current: V, pick: (value: V) => void): DropdownMenuItem[] {
   return list.map((one) => ({ label: t(one.label), type: "checkbox" as const, checked: current === one.value, onSelect: () => pick(one.value) }));
@@ -109,29 +96,11 @@ const desktopItems = computed<DropdownMenuItem[]>(() => [
 
 const terminalItems = computed<DropdownMenuItem[]>(() => [
   {
-    label: t("remote.label.extra_keys"),
-    icon: "i-material-symbols-keyboard-outline",
-    type: "checkbox",
-    checked: extraKeysShown.value,
-    onUpdateChecked: () => extraKeys.choose(!extraKeysShown.value)
-  },
-  {
-    label: t("remote.label.font_size"),
-    icon: "i-material-symbols-format-size",
-    children: choices(
-      TERMINAL_FONT_SIZES.map((size) => ({ value: size, label: `${size}px` })),
-      fontSize.current.value,
-      (size) => fontSize.select(size)
-    )
-  },
-  {
-    label: t("remote.label.padding"),
-    icon: "i-material-symbols-padding",
-    children: choices(
-      TERMINAL_PADDINGS.map((size) => ({ value: size, label: `${size}px` })),
-      padding.current.value,
-      (size) => padding.select(size)
-    )
+    label: t("remote.title.terminal_settings"),
+    icon: "i-material-symbols-settings-outline",
+    onSelect: () => {
+      settingsOpen.value = true;
+    }
   }
 ]);
 

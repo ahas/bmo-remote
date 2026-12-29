@@ -159,8 +159,16 @@ async fn view(mut socket: WebSocket, standing: Arc<Standing>, id: String, cols: 
   loop {
     tokio::select! {
       incoming = socket.recv() => match incoming {
-        Some(Ok(Message::Binary(frame))) => read_frame(&client, &frame),
-        Some(Ok(Message::Text(frame))) => read_frame(&client, frame.as_bytes()),
+        Some(Ok(Message::Binary(frame))) => {
+          if let Some(asked) = read_frame(&client, &frame) {
+            tell_mouse(&mut socket, &standing, &session.id, asked).await;
+          }
+        }
+        Some(Ok(Message::Text(frame))) => {
+          if let Some(asked) = read_frame(&client, frame.as_bytes()) {
+            tell_mouse(&mut socket, &standing, &session.id, asked).await;
+          }
+        }
         Some(Ok(Message::Ping(_) | Message::Pong(_))) => {}
         Some(Ok(Message::Close(_)) | Err(_)) | None => {
           client.close();
@@ -192,23 +200,60 @@ async fn ended(mut socket: WebSocket, standing: &Standing, id: &str) {
   }
 }
 
-/// One frame from the browser: typed bytes after a `0`, a control message after a `1`, and nothing else.
-fn read_frame(client: &Attach, frame: &[u8]) {
-  let Some((&kind, body)) = frame.split_first() else {
+/// A browser's question of where the pointer goes.
+struct MouseAsked {
+  /// The browser's own number of the question, handed back with the answer.
+  id: Value,
+  /// Whether the paste buffer's text is asked for too.
+  buffer: bool,
+}
+
+/// Answers a [`MouseAsked`]; where tmux cannot say, nothing is sent.
+async fn tell_mouse(socket: &mut WebSocket, standing: &Standing, session: &str, asked: MouseAsked) {
+  let Ok(state) = standing.tmux.mouse_state(session).await else {
     return;
   };
+  let mut answer = json!({
+    "type": "mouse",
+    "id": asked.id,
+    "program": state.program,
+    "scrolled": state.scrolled,
+  });
+
+  if asked.buffer {
+    match standing.tmux.buffer().await {
+      Ok(Some(text)) => answer["buffer"] = Value::String(text),
+      Ok(None) => {}
+      Err(_) => return,
+    }
+  }
+
+  control(socket, answer).await;
+}
+
+/// One frame from the browser: typed bytes after a `0`, a control message after a `1`, and nothing else. A
+/// question that wants an answer is handed back.
+fn read_frame(client: &Attach, frame: &[u8]) -> Option<MouseAsked> {
+  let (&kind, body) = frame.split_first()?;
 
   match kind {
     FRAME_INPUT if !body.is_empty() => client.write(body),
     FRAME_CONTROL => {
-      let Ok(message) = serde_json::from_slice::<Value>(body) else {
-        return;
-      };
+      let message = serde_json::from_slice::<Value>(body).ok()?;
 
-      if message.get("type").and_then(Value::as_str) == Some("resize") {
-        client.resize(number_of(message.get("cols")), number_of(message.get("rows")));
+      match message.get("type").and_then(Value::as_str) {
+        Some("resize") => client.resize(number_of(message.get("cols")), number_of(message.get("rows"))),
+        Some("mouse") => {
+          return Some(MouseAsked {
+            id: message.get("id")?.clone(),
+            buffer: message.get("buffer").and_then(Value::as_bool).unwrap_or(false),
+          });
+        }
+        _ => {}
       }
     }
     _ => {}
   }
+
+  None
 }

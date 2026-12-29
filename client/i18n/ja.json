@@ -1,6 +1,10 @@
 {
   "remote": {
     "title": {
+      "terminal_settings": "ターミナル設定",
+      "settings_screen": "表示",
+      "settings_clipboard": "コピーと貼り付け",
+      "settings_mouse": "マウス",
       "remote": "リモート",
       "desktop": "デスクトップ",
       "remote_desktop": "リモート · デスクトップ",
@@ -8,6 +12,14 @@
       "terminal_page": "リモート · {name}"
     },
     "label": {
+      "copy_on_select": "選択したらすぐコピー",
+      "strip_trailing_spaces": "コピー時に行末の空白を削除",
+      "confirm_paste": "制御文字の貼り付け前に確認",
+      "right_click": "右クリック",
+      "middle_click": "中クリック",
+      "click_none": "なし",
+      "click_paste": "貼り付け",
+      "click_extend": "選択を広げる",
       "extra_keys": "補助キー",
       "font_size": "文字サイズ",
       "input_mode": "操作方法",
@@ -31,6 +43,7 @@
       "user": "ユーザー"
     },
     "action": {
+      "paste": "貼り付ける",
       "connect": "接続",
       "disconnect": "切断",
       "end": "終了",
@@ -54,6 +67,7 @@
       "key_up": "上"
     },
     "status": {
+      "clipboard_blocked": "ブラウザーがクリップボードの読み取りをブロックしました。{keys}で貼り付けてください。",
       "connecting": "接続中",
       "connection_ended": "接続が終了しました",
       "no_sessions": "開いているセッションはありません",
@@ -66,6 +80,7 @@
       "waking": "起動中 · {tries} 回目の再試行、{seconds} 秒経過"
     },
     "message": {
+      "paste_control": "貼り付けるテキストに制御文字が含まれています。貼り付けますか？",
       "disconnect_desktop": "デスクトップセッションはこのデバイスにそのまま残ります。",
       "end_many": "その中で実行中のプログラムもすべて終了します。",
       "end_one": "その中で実行中のプログラムもすべて終了します。"

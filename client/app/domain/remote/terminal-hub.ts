@@ -7,10 +7,12 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { type ITheme, Terminal } from "@xterm/xterm";
 
 import { TOUCH_QUERY } from "bmo-ui/app/domain/prompt";
+import { askQuestion } from "bmo-ui/app/domain/question";
 import { refusalText } from "./refusals";
 import { remoteCall, remoteSocketUrl } from "./service";
 import { attachTerminalClipboard } from "./terminal-clipboard";
 import { attachTerminalIme } from "./terminal-ime";
+import { attachTerminalMouse } from "./terminal-mouse";
 import { signalTerminal } from "./terminal-signals";
 import { attachTerminalTouchScroll } from "./terminal-touch-scroll";
 import { attachCarriedKeys } from "./terminal-carried-keys";
@@ -18,6 +20,7 @@ import { attachCarriedKeys } from "./terminal-carried-keys";
 import type { Ref } from "vue";
 import type { CarriedKeys } from "./terminal-carried-keys";
 import type { TerminalIme } from "./terminal-ime";
+import type { MouseState } from "./terminal-mouse";
 import type { Translate } from "bmo-ui/shared/wording";
 
 export type RemoteTerminalStatus = "idle" | "opening" | "open" | "closed" | "error";
@@ -45,6 +48,8 @@ export interface RemoteTerminalSession {
   blur: () => void;
   // Tries again after an error.
   reconnect: () => void;
+  // How many times the browser has refused the page a read of the clipboard.
+  clipboardRefusals: Readonly<Ref<number>>;
 }
 
 export interface TerminalEntry {
@@ -66,6 +71,9 @@ export interface TerminalEntry {
   status: Ref<RemoteTerminalStatus>;
   lastError: Ref<string | null>;
   armedModifiers: Ref<TerminalModifier[]>;
+  clipboardRefusals: Ref<number>;
+  // The mouse questions not yet answered, by the number each was asked under.
+  mouseAsked: Map<number, (state: MouseState | null) => void>;
 }
 
 const ESC = "\x1b";
@@ -136,6 +144,9 @@ const HAPTIC_HOLD_MS = 18;
 
 // The shortest gap between two size claims (ms).
 const CLAIM_INTERVAL_MS = 300;
+
+// The longest a mouse question is waited for (ms).
+const MOUSE_ANSWER_MS = 1000;
 
 // The longest a terminal waits for its faces before it attaches on the fallback's cells.
 const FONT_WAIT_MS = 3000;
@@ -383,7 +394,8 @@ export function useRemoteTerminal(id: string, options: { t: Translate }): Remote
     resetInput: () => bound.opened?.ime.reset(),
     toggleModifier: (modifier) => toggleModifier(bound, modifier),
     blur: () => bound.term.blur(),
-    reconnect: () => reconnect(bound)
+    reconnect: () => reconnect(bound),
+    clipboardRefusals: readonly(bound.clipboardRefusals)
   };
 }
 
@@ -448,7 +460,9 @@ function createEntry(id: string, t: Translate): TerminalEntry {
     released: false,
     status: ref<RemoteTerminalStatus>("idle"),
     lastError: ref<string | null>(null),
-    armedModifiers: ref<TerminalModifier[]>([])
+    armedModifiers: ref<TerminalModifier[]>([]),
+    clipboardRefusals: ref(0),
+    mouseAsked: new Map()
   };
 
   applyPadding(entry);
@@ -469,9 +483,24 @@ function openTerminal(entry: TerminalEntry): void {
   // A plain address in the terminal's text is a link too, opened in a new tab when it is clicked.
   term.loadAddon(new WebLinksAddon((_event, uri) => openLink(uri)));
 
+  const clipboard = attachTerminalClipboard(term, {
+    host: element,
+    keepPicture: (picture) => keepPicture(entry.id, picture),
+    confirmPaste: () => confirmPaste(entry)
+  });
   const detach: (() => void)[] = [
     carried.detach,
-    attachTerminalClipboard(term, { host: element, keepPicture: (picture) => keepPicture(entry.id, picture) }),
+    clipboard.detach,
+    attachTerminalMouse(term, {
+      host: element,
+      ask: (buffer) => askMouse(entry, buffer),
+      copySelection: clipboard.copySelection,
+      pasteText: clipboard.pasteText,
+      onTerminalSelection: clipboard.onTerminalSelection,
+      clipboardBlocked: () => {
+        entry.clipboardRefusals.value += 1;
+      }
+    }),
     attachTerminalTouchScroll(term, element)
   ];
 
@@ -660,7 +689,7 @@ function connect(entry: TerminalEntry): void {
 }
 
 function control(entry: TerminalEntry, text: string): void {
-  let message: { type?: unknown; code?: unknown; reason?: unknown };
+  let message: { type?: unknown; code?: unknown; reason?: unknown; id?: unknown; program?: unknown; scrolled?: unknown; buffer?: unknown };
 
   try {
     message = JSON.parse(text) as typeof message;
@@ -676,9 +705,55 @@ function control(entry: TerminalEntry, text: string): void {
   } else if (message.type === "exit") {
     entry.status.value = "closed";
     entry.term.writeln(`\r\n\x1b[33m[${entry.t("remote.status.session_ended")}]\x1b[0m`);
+  } else if (message.type === "mouse") {
+    answerMouse(entry, message);
   } else if (message.type === "error") {
     entry.lastError.value = refusalText(entry.t, message);
   }
+}
+
+let mouseQuestions = 0;
+
+// Asks the service where the session's pointer goes; null where it does not say in time.
+function askMouse(entry: TerminalEntry, buffer: boolean): Promise<MouseState | null> {
+  const socket = entry.socket;
+
+  if (socket?.readyState !== WebSocket.OPEN) return Promise.resolve(null);
+
+  const id = ++mouseQuestions;
+
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => settle(null), MOUSE_ANSWER_MS);
+
+    function settle(state: MouseState | null): void {
+      clearTimeout(timer);
+      entry.mouseAsked.delete(id);
+      resolve(state);
+    }
+
+    entry.mouseAsked.set(id, settle);
+    socket.send(controlFrame({ type: "mouse", id, buffer }));
+  });
+}
+
+// An answer to a question no longer waited for is passed over.
+function answerMouse(entry: TerminalEntry, message: { id?: unknown; program?: unknown; scrolled?: unknown; buffer?: unknown }): void {
+  const settle = typeof message.id === "number" ? entry.mouseAsked.get(message.id) : undefined;
+
+  settle?.({
+    program: message.program === true,
+    scrolled: message.scrolled === true,
+    buffer: typeof message.buffer === "string" ? message.buffer : undefined
+  });
+}
+
+// Asks before a paste that holds control characters, and hands the keyboard back once the question is gone.
+async function confirmPaste(entry: TerminalEntry): Promise<boolean> {
+  const confirmed = await askQuestion({ title: entry.t("remote.message.paste_control"), confirm: entry.t("remote.action.paste") });
+
+  claimTerminalKeyboard(entry.id);
+
+  return confirmed;
 }
 
 function scheduleRetry(entry: TerminalEntry): void {

@@ -4,9 +4,11 @@
 mod console;
 mod declared;
 mod keys;
+mod mouse;
 mod pastes;
 mod refusals;
 mod retry;
 mod scratch;
 mod sidecar;
 mod support;
+mod terminals;
