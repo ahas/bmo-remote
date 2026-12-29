@@ -687,6 +687,14 @@ moment of connecting rather than as a failure to press past.
 
 ### Rules the interface keeps
 
+- **A selection is copied as it is made.**
+  - A press of the left button opens a clipboard write, which the copied text fills once it is known, so a
+    long drag and a text tmux answers with after the release are still written. A write left unfilled is
+    dropped a few seconds after the release and leaves the clipboard as it was.
+  - A selection let go outside the terminal is copied too.
+  - While the program in the terminal uses the mouse, a drag goes to it, and Shift+drag (Option+drag on
+    macOS) selects and copies instead.
+  - A text the browser refuses is kept and written on the next press.
 - **A swipe always reaches the program as wheel events.**
   - The terminal area takes the whole gesture for itself: the browser is told not to pan or zoom there, so
     it never cancels the touch as a page scroll.

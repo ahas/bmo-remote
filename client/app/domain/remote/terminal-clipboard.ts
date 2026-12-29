@@ -1,16 +1,18 @@
 import type { Terminal } from "@xterm/xterm";
 
+import { createPressWrite } from "./terminal-clipboard-write";
+
 // Copy and paste for the remote terminal (docs/remote.md, 「The terminal interface」).
 //
 // xterm turns the browser's own selection off and draws its own, which never reaches the
 // clipboard, and it sends Ctrl+C to the shell as an interrupt — so on Windows and Linux there is no
 // way to copy at all. This adds:
-// - copying a selection the moment it is made;
+// - copying a selection the moment it is made, through a clipboard write opened on the press;
 // - Ctrl+Shift+C / Ctrl+Insert to copy, Ctrl+Shift+V / Shift+Insert to paste (macOS's Cmd+C and
 //   Cmd+V stay xterm's);
 // - OSC 52, how a program in the terminal (nvim's `"+y`, tmux's copy mode) asks for the clipboard.
 //   xterm does not implement it. Such a write does not start from a gesture, which most browsers
-//   refuse; a refused text is kept and written on the next press.
+//   refuse without that open write; a refused text is kept and written on the next press.
 // - a pasted picture. A browser's paste carries words alone to a terminal, and a program there reads a picture from
 //   the clipboard of the machine it runs on, which is not the reader's. A paste holding a picture is handed to the
 //   caller, which keeps it as a file on that machine, and the file's path is pasted as words, the way a file
@@ -19,6 +21,9 @@ import type { Terminal } from "@xterm/xterm";
 
 // The largest OSC 52 payload taken for the clipboard (base64 characters).
 const OSC52_MAX_PAYLOAD = 1_000_000;
+
+// How long after the button is let go a copy may still fill the press's write: tmux answers a drag with OSC 52.
+const PRESS_WRITE_LINGER_MS = 3_000;
 
 function isCopyShortcut(event: KeyboardEvent): boolean {
   if (event.code === "KeyC") return event.ctrlKey && event.shiftKey;
@@ -101,7 +106,19 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   // Text the clipboard refused for want of a gesture, tried again on the next press.
   let deferred: string | null = null;
 
+  const pressWrite = createPressWrite();
+  let pressWriteExpiry: ReturnType<typeof setTimeout> | undefined;
+
   async function writeClipboard(text: string): Promise<boolean> {
+    const filled = pressWrite.fill(text);
+
+    // Awaited only where a write is open, so the calls below otherwise stay inside the gesture.
+    if (filled !== null && (await filled)) {
+      deferred = null;
+
+      return true;
+    }
+
     try {
       await navigator.clipboard.writeText(text);
       deferred = null;
@@ -135,7 +152,7 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
   function copySelection(): void {
     const selection = term.getSelection();
 
-    if (selection) void writeClipboard(selection);
+    if (selection) copyOrDefer(selection);
   }
 
   // A text that could not be written is kept; dropping it would lose what the owner thinks is copied.
@@ -165,11 +182,41 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
     return true;
   }
 
-  function onMouseUp(): void {
+  function copySettledSelection(): void {
     // xterm settles the selection on the document's mouseup, so this waits one tick.
     setTimeout(() => {
       if (term.hasSelection()) copySelection();
     }, 0);
+  }
+
+  function onMouseDown(event: MouseEvent): void {
+    if (event.button !== 0) {
+      flushDeferred();
+
+      return;
+    }
+
+    clearTimeout(pressWriteExpiry);
+    // Dropped first, so the flush does not fill the write of an earlier press.
+    pressWrite.drop();
+    flushDeferred();
+    pressWrite.open();
+
+    // On the document, so a drag let go outside the terminal is copied too.
+    document.addEventListener("mouseup", onDragEnd, true);
+  }
+
+  function onDragEnd(event: MouseEvent): void {
+    if (event.button !== 0) return;
+
+    document.removeEventListener("mouseup", onDragEnd, true);
+    pressWriteExpiry = setTimeout(pressWrite.drop, PRESS_WRITE_LINGER_MS);
+    copySettledSelection();
+  }
+
+  // The other buttons, whose release a context menu may take, are heard on the terminal alone.
+  function onMouseUp(event: MouseEvent): void {
+    if (event.button !== 0) copySettledSelection();
   }
 
   // A picture kept on the terminal's machine arrives as its path, pasted as words.
@@ -242,15 +289,18 @@ export function attachTerminalClipboard(term: Terminal, options: TerminalClipboa
 
   // The capture phase, so a press xterm swallows still passes here first.
   host.addEventListener("keydown", flushDeferred, true);
-  host.addEventListener("mousedown", flushDeferred, true);
+  host.addEventListener("mousedown", onMouseDown, true);
   host.addEventListener("paste", onPaste, true);
 
   return () => {
     host.removeEventListener("paste", onPaste, true);
     term.attachCustomKeyEventHandler(() => true);
     host.removeEventListener("mouseup", onMouseUp);
+    document.removeEventListener("mouseup", onDragEnd, true);
+    clearTimeout(pressWriteExpiry);
+    pressWrite.drop();
     host.removeEventListener("keydown", flushDeferred, true);
-    host.removeEventListener("mousedown", flushDeferred, true);
+    host.removeEventListener("mousedown", onMouseDown, true);
     osc52Handler.dispose();
   };
 }
