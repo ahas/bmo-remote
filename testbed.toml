@@ -24,7 +24,7 @@ paths = ["client", "desktop-sidecar"]
 # dependencies the manifests name. The ledger is the count of lines with Korean each code file may hold,
 # a file it does not name being allowed none: the Hangul the desktop's input method and the terminal's IME
 # handle stand there.
-quick = ["korean", "layout", "dependencies", "cargo-profile", "shared-versions", "personal-data", "rules"]
+quick = ["korean", "layout", "dependencies", "cargo-profile", "shared-versions", "personal-data", "rules", "tailored"]
 # The one address PERSONAL-DATA.md allows.
 personal_data_allowed = ["dev@ahas.io"]
 korean_ledger = "korean-ledger.json"
