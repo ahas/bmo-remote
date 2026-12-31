@@ -6,6 +6,9 @@ install = 1
 
 restart = "systemctl --user restart bmo-remote.service"
 
+# The desktop it shows is a GNOME remote login the machine may not have.
+later = true
+
 [[needs]]
 build = true
 program = "cargo"
