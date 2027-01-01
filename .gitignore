@@ -1,7 +1,0 @@
-/target
-/settings.local.toml
-node_modules/
-client/.nuxt/
-client/.output/
-client/dist/
-.graph/
